@@ -129,7 +129,7 @@ function ClientClipLibrary(){
  const week=collections.videoOfWeek;
 
  return <SiteFrame eyebrow="VICEHUB / THE VIDEO LIBRARY">
-  <main className="vh-library">
+  <main className="vh-library"><a className="vh-btn-primary" href="https://openshorts.my-arenagames.com/vicehub/">Voir les nouveaux clips et les vidéos gratuites →</a>
    <section className={"vh-landing-hero "+(lead?.thumbnail_url?"has-image":"")}>
     <img src={lead?.thumbnail_url||EDITORIAL_IMAGES[0]} alt="" aria-hidden="true" className="vh-landing-backdrop"/>
     <div className="vh-landing-shade"/>

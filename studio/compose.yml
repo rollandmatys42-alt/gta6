@@ -1,0 +1,38 @@
+name: vicehub-studio
+x-app: &app
+  image: vicehub-studio:${STUDIO_VERSION:-local}
+  build: .
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: [/tmp]
+  environment:
+    STUDIO_DRIVE_FOLDER: ${STUDIO_DRIVE_FOLDER:-}
+    STUDIO_PREFIX: /vicehub
+    BASE44_APP_ID: ${BASE44_APP_ID}
+    RCLONE_CONFIG: /auth/drive.conf
+services:
+  api:
+    <<: *app
+    ports: ["127.0.0.1:18091:8080"]
+    volumes:
+      - /opt/vicehub-studio/data:/data
+      - /opt/vicehub-studio/auth:/auth:ro
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+  worker:
+    <<: *app
+    command: ["python","worker.py"]
+    volumes:
+      - /opt/vicehub-studio/data:/data
+      - /opt/vicehub-studio/models:/models:ro
+      - /opt/vicehub-studio/auth:/auth
+      - ${PEAKCUT_OUTBOX}:/inbox
+    mem_limit: 2200m
+    cpus: "1.50"
