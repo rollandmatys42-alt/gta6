@@ -30,7 +30,7 @@ function decodeVapidKey(value){
   const padded=value.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((value.length+3)%4);
   const raw=atob(padded);return Uint8Array.from(raw,char=>char.charCodeAt(0));
 }
-function DispatchIndicator({isAuthenticated}) {
+export function DispatchIndicator({isAuthenticated}) {
   const [unread,setUnread]=useState(0);
   const [permission,setPermission]=useState(typeof Notification==="undefined"?"unsupported":Notification.permission);
   const [pushAvailable,setPushAvailable]=useState(false);
