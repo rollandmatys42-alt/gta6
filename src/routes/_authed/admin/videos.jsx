@@ -143,7 +143,6 @@ function AdminVideosPage() {
   const [language, setLanguage] = useState("en");
   const [isFeatured, setIsFeatured] = useState(false);
   const [creatorName, setCreatorName] = useState("");
-  const [sourceReference, setSourceReference] = useState("");
   const [thumbnailUrl, setThumbnailUrl] = useState("");
   const [durationSeconds, setDurationSeconds] = useState("");
   const [licenseVerified, setLicenseVerified] = useState(false);
@@ -214,16 +213,8 @@ function AdminVideosPage() {
   const submit = async (event) => {
     event.preventDefault();
     setError(""); setMessage("");
-    if (storageState !== "ready") {
-      setError("Run and pass the private storage check before uploading. No file has been sent.");
-      return;
-    }
     if (!originalFile) {
       setError("Choose the original video. VICEHUB will generate the watermarked MP4 automatically in your browser.");
-      return;
-    }
-    if (licenseVerified && !sourceReference.trim()) {
-      setError("Add a source or rights reference before marking the licence as verified.");
       return;
     }
     setBusy(true);
@@ -239,7 +230,6 @@ function AdminVideosPage() {
       const video = await createVideoRecord({ data: {
         title, description, category, language, isFeatured, creatorName,
         ...(thumbnailUrl.trim() ? { thumbnailUrl: thumbnailUrl.trim() } : {}),
-        ...(sourceReference.trim() ? { sourceReference: sourceReference.trim() } : {}),
         ...(durationSeconds ? { durationSeconds: Number(durationSeconds) } : {}),
         licenseVerified, originalStorageKey: originalUpload.objectKey, watermarkedStorageKey: watermarkedUpload.objectKey,
         originalStorageConnectionId: originalUpload.storageConnectionId, watermarkedStorageConnectionId: watermarkedUpload.storageConnectionId,
@@ -251,7 +241,7 @@ function AdminVideosPage() {
       } else {
         setMessage("Video uploaded as a draft. Verify its rights before publishing.");
       }
-      setTitle(""); setDescription(""); setCreatorName(""); setSourceReference(""); setThumbnailUrl(""); setLanguage("en"); setIsFeatured(false);
+      setTitle(""); setDescription(""); setCreatorName(""); setThumbnailUrl(""); setLanguage("en"); setIsFeatured(false);
       setDurationSeconds(""); setLicenseVerified(false); setOriginalFile(null); setWatermarkProgress(0);
       event.target.reset();
       await refreshLibrary();
@@ -276,13 +266,12 @@ function AdminVideosPage() {
         <div className="account-header-actions"><span>Administrator</span><Link to="/admin/video-library" className="outline-btn">Internal video library ↗</Link><button className="outline-btn" onClick={() => window.location.assign("/dashboard")}>My account</button></div>
       </header>
       <section className="account-content admin-video-content">
-        <div className="eyebrow">CONTENT CONTROL / VIDEO INGESTION</div>
-        <h1>ADD FOOTAGE.</h1><p className="admin-sample-pack-status">FREE TRIAL PACK · {videos.filter(v=>v.is_free_sample&&v.status==="published"&&v.license_status==="verified").length} / 3 SELECTED</p>
-        <p className="account-intro">Upload licensed content into private storage. Videos remain drafts until rights and both renditions are ready.</p>
+        <h1>Catalogue client</h1><p className="admin-sample-pack-status">FREE TRIAL PACK · {videos.filter(v=>v.is_free_sample&&v.status==="published"&&v.license_status==="verified").length} / 3 SELECTED</p>
+        <p className="account-intro">Ajoute un fichier, puis consulte tes brouillons et tes vidéos publiées.</p>
         <div className="admin-warning"><b>Automatic watermark protection</b><span>VICEHUB generates a permanent MP4 watermark in your browser. The clean master and watermarked copy are stored separately in private storage. Free downloads receive the branded copy; paid access follows the active plan entitlement. Browser-side rendering is not a server-side transcoding pipeline: keep this tab open and use a desktop browser for ingestion.</span></div>
         <section className="admin-warning" aria-live="polite">
           <b>PRIVATE STORAGE READINESS</b>
-          <span>{storageState === "ready" ? storageDetails : storageState === "checking" ? "Testing private storage permissions…" : storageState === "failed" ? storageDetails : "Storage has not yet been tested in this session. Uploads are locked until a real write, read-back and cleanup test succeeds."}</span>
+          <span>{storageState === "ready" ? storageDetails : storageState === "checking" ? "Testing private storage permissions…" : storageState === "failed" ? storageDetails : "Le stockage est utilisé pendant l’import. Tu peux aussi vérifier la connexion ici."}</span>
           <div className="admin-form-actions"><button className="outline-btn" type="button" onClick={checkStorage} disabled={storageBusy || busy}>{storageBusy ? "Checking…" : storageState === "ready" ? "Recheck storage" : "Test private storage"}</button><span>{storageState === "ready" ? "READY" : storageState === "failed" ? "NOT READY" : "NOT CHECKED"}</span></div>
         </section>
         <details className="admin-warning admin-storage-setup">
@@ -310,7 +299,6 @@ function AdminVideosPage() {
             <label>Thumbnail URL<input type="url" value={thumbnailUrl} onChange={(e) => setThumbnailUrl(e.target.value)} placeholder="https://…" /></label>
           </div>
           <label>Creator / source name<input maxLength={80} value={creatorName} onChange={(e) => setCreatorName(e.target.value)} placeholder="Creator name" /></label>
-          <label>Rights / licence evidence reference<input type="url" value={sourceReference} onChange={(e) => setSourceReference(e.target.value)} placeholder="URL to written permission or licence evidence" /><small>Use a reference to actual written rights evidence. A public source URL or a checkbox alone does not grant commercial rights.</small></label>
           <label className="license-check"><input type="checkbox" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} /> Feature as “Video of the Moment”</label>
           <div className="admin-form-row upload-pair">
             <label>Original video (.mp4 / .mov)<input required type="file" accept="video/mp4,video/quicktime" onChange={(e) => { setOriginalFile(e.target.files?.[0] || null); setWatermarkProgress(0); }} /><small>{originalFile?.name || "Choose the clean master video"}</small></label>
@@ -319,7 +307,7 @@ function AdminVideosPage() {
           <label className="license-check"><input type="checkbox" checked={licenseVerified} onChange={(e) => setLicenseVerified(e.target.checked)} /> I have checked and documented the rights needed to distribute this footage.</label>
           {error && <div className="account-error" role="alert">{error}</div>}
           {message && <div className="admin-status" role="status">{message}</div>}
-          <div className="admin-form-actions"><button className="outline-btn" type="button" onClick={() => window.location.assign("/dashboard")}>Cancel</button><button className="primary-btn" type="submit" disabled={busy || storageState !== "ready"}>{busy ? "Uploading…" : "Upload video ↗"}</button></div>
+          <div className="admin-form-actions"><button className="outline-btn" type="button" onClick={() => window.location.assign("/dashboard")}>Cancel</button><button className="primary-btn" type="submit" disabled={busy || storageBusy}>{busy ? "Uploading…" : "Upload video ↗"}</button></div>
         </form>
         <section className="admin-video-csv-import">
           <div className="eyebrow">BULK CATALOGUE INGESTION</div><h2>Import up to 1,000 video metadata rows</h2>
@@ -328,7 +316,8 @@ function AdminVideosPage() {
           <small>Required columns: <code>title,category</code>. Optional: <code>description,language,creator_name,source_reference,duration_seconds</code>. <a download="vicehub-video-import-template.csv" href={"data:text/csv;charset=utf-8,"+encodeURIComponent("title,category,description,language,creator_name,source_reference,duration_seconds"+String.fromCharCode(10))}>Download CSV template</a>.</small>
           {importResult&&<div className="admin-status">Imported: {importResult.imported} · Rejected: {importResult.rejected}{importResult.errors?.length>0&&<ul>{importResult.errors.map((x,i)=><li key={i}>Line {x.line}: {x.reason}</li>)}</ul>}</div>}
         </section>
-        <section className="admin-panel admin-storage-network" style={{margin:"24px 0",padding:"22px"}}>
+        <details className="admin-panel admin-storage-network" style={{margin:"24px 0",padding:"22px"}}>
+          <summary>Réglages des stockages</summary>
           <div className="admin-module-head"><div><span className="admin-kicker">VICEHUB / STORAGE NETWORK</span><h3>CONNECTED STORAGE SPACES</h3><p>Add multiple Cloudflare R2 or S3-compatible accounts. Credentials are encrypted before being saved and never sent to the client library.</p></div><span className="admin-status-pill">{storageConnections.filter(connection=>connection.enabled).length} CONNECTED</span></div>
           {storageConnections.length ? <div className="admin-list">{storageConnections.map(connection=>{const cap=Number(connection.capacityGb||0)*1000000000;const used=Number(connection.usedBytes||0);const remaining=Math.max(0,cap-used);const percent=cap?Math.min(100,used/cap*100):0;return <div className="admin-list-row" key={connection.id}><div style={{flex:1,minWidth:0}}><b>{connection.name}</b><small>{connection.provider} · {connection.endpointHost} · {connection.bucket}</small><small>{formatStorageBytes(used)} used {connection.capacityGb ? ` · ${connection.capacityGb} GB VICEHUB allocation · ${formatStorageBytes(remaining)} remaining` : " · No VICEHUB cap; provider quota applies"}</small><div className="quota-track" aria-label={"Storage usage "+Math.round(percent)+" percent"}><i style={{width:percent+"%"}} /></div><small>{connection.verifiedAt?"Last verified "+new Date(connection.verifiedAt).toLocaleString():"Not verified"}</small></div><div className="admin-video-actions"><span className="admin-muted">{connection.enabled ? "ENABLED" : "DISABLED"}</span><button type="button" className="text-btn" disabled={!connection.enabled} onClick={async()=>{try{await testStorageConnection({data:{connectionId:connection.id}});await refreshLibrary();setMessage("Storage connection verified.");}catch(err){setError(err?.message||"Storage test failed.");await refreshLibrary();}}}>Test</button><button type="button" className="text-btn" disabled={!connection.enabled} onClick={async()=>{if(!window.confirm("Disable this storage connection? Existing videos will remain assigned to it."))return;try{await disableStorageConnection({data:{connectionId:connection.id}});await refreshLibrary();}catch(err){setError(err?.message||"Could not disable connection.");}}}>Disable</button></div></div>;})}</div> : <div className="platform-empty">No storage spaces connected yet. Connect your first private storage account before uploading videos.</div>}
           <form className="admin-video-form" onSubmit={async e=>{e.preventDefault();setStorageSaveBusy(true);setError("");setMessage("");try{await saveStorageConnection({data:{name:storageName,provider:storageProvider,endpoint:storageEndpoint,bucket:storageBucket,region:storageRegion,accessKey:storageAccessKey,secretKey:storageSecretKey,...(storageCapacity.trim() ? {capacityGb:Number(storageCapacity)} : {})}});setStorageName("");setStorageEndpoint("");setStorageBucket("");setStorageAccessKey("");setStorageSecretKey("");setStorageCapacity("");await refreshLibrary();setMessage("Storage account connected and write/read/delete tests passed.");}catch(err){setError(err?.message||"Could not connect storage account.");}finally{setStorageSaveBusy(false);}}}>
@@ -339,7 +328,7 @@ function AdminVideosPage() {
             <small>Only S3-compatible object storage can be connected in this first release. Google Drive, OneDrive, MEGA and TeraBox require separate official API/OAuth adapters. The VICEHUB allocation is optional. Leave it blank to avoid an artificial application-level cap; the storage provider’s actual quota and billing still apply.</small>
             <div className="admin-form-actions"><button className="primary-btn" type="submit" disabled={storageSaveBusy}>{storageSaveBusy?"Testing and connecting…":"Connect and test storage"}</button></div>
           </form>
-        </section>
+        </details>
         <section className="admin-video-library">
           <div className="admin-video-library-head"><div><div className="eyebrow">CONTENT LIBRARY / INVENTORY</div><h2>VIDEO LIBRARY ({videos.length} LOADED)</h2><p>Manage metadata, rights verification, featured status and publication state. Showing {visibleVideos.length} matching records.</p></div><button className="outline-btn" type="button" onClick={refreshLibrary} disabled={libraryBusy}>{libraryBusy?"Refreshing…":"Refresh library"}</button></div>
           <div className="admin-panel" style={{margin:"18px 0",padding:"18px"}}>

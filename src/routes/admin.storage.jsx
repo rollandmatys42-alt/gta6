@@ -30,7 +30,6 @@ function StoragePage(){
  const[previewUrl,setPreviewUrl]=useState("");
  const[downloadUrl,setDownloadUrl]=useState("");
  const[rights,setRights]=useState("pending");
- const[evidence,setEvidence]=useState("");
  const[category,setCategory]=useState("Gaming");
 
  const refresh=useCallback(async()=>{setBusy(true);setError("");try{const r=await listVideoStorageSources({data:{}});setSources(Array.isArray(r)?r:[]);}catch(e){setError(e?.message||"Impossible de charger les stockages.");}finally{setBusy(false);}},[]);
@@ -50,9 +49,9 @@ function StoragePage(){
    const m=videoUrl.match(/mega\.nz\/(?:file|folder)\/([^#?]+)#([^?]+)/i);
    if(m)preview="https://mega.nz/embed/"+m[1]+"#"+m[2];
   }
-  const r=await importLinkedStorageVideo({data:{sourceId:videoSource,title:videoTitle,videoUrl,previewUrl:preview,downloadUrl:download,category,language:"und",rightsStatus:rights,...(evidence.trim()?{rightsEvidenceUrl:evidence.trim()}:{})}});
+  const r=await importLinkedStorageVideo({data:{sourceId:videoSource,title:videoTitle,videoUrl,previewUrl:preview,downloadUrl:download,category,language:"und",rightsStatus:rights}});
   setNotice(r.alreadyImported?"Cette vidéo est déjà dans la bibliothèque.":"Vidéo ajoutée. Elle apparaîtra aux abonnés après validation des droits et publication.");
-  setVideoTitle("");setVideoUrl("");setPreviewUrl("");setDownloadUrl("");setEvidence("");
+  setVideoTitle("");setVideoUrl("");setPreviewUrl("");setDownloadUrl("");
  }catch(e){setError(e?.message||"Import de la vidéo impossible.");}finally{setBusy(false);}};
  return <main style={{minHeight:"100vh",background:"#090e17",color:"#fff",padding:"28px max(16px,4vw)",fontFamily:"Inter,system-ui,sans-serif"}}>
   <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:14,flexWrap:"wrap",borderBottom:"1px solid #263247",paddingBottom:18}}>
@@ -93,8 +92,7 @@ function StoragePage(){
     <label style={label}>Lien de téléchargement (facultatif)<input type="url" value={downloadUrl} onChange={e=>setDownloadUrl(e.target.value)} placeholder="URL de téléchargement" style={field}/></label>
     <label style={label}>Catégorie<select value={category} onChange={e=>setCategory(e.target.value)} style={field}>{["Gaming","News","Comedy","Sport","Technology","Interview","Education","Other"].map(x=><option key={x}>{x}</option>)}</select></label>
     <label style={label}>Droits<select value={rights} onChange={e=>setRights(e.target.value)} style={field}><option value="pending">À vérifier</option><option value="authorised">Autorisée — preuve disponible</option><option value="restricted">Restreinte</option><option value="not_applicable">Non applicable</option></select></label>
-    <label style={{...label,gridColumn:"1 / -1"}}>Preuve écrite des droits (URL)<input type="url" value={evidence} onChange={e=>setEvidence(e.target.value)} placeholder="Obligatoire si les droits sont marqués autorisés" style={field}/></label>
-    <div><button disabled={busy||!videoSource||!videoUrl.trim()||!videoTitle.trim()||(rights==="authorised"&&!evidence.trim())} style={primary}>{busy?"Import…":"Ajouter à la bibliothèque"}</button></div>
+    <div><button disabled={busy||!videoSource||!videoUrl.trim()||!videoTitle.trim()} style={primary}>{busy?"Import…":"Ajouter à la bibliothèque"}</button></div>
    </form>
   </section>
  </main>;

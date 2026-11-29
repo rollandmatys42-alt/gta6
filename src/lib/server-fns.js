@@ -343,9 +343,6 @@ export const createVideoRecord = createServerFn({ method: "POST" })
     if (!data.originalStorageKey.startsWith("videos/original/") || !data.watermarkedStorageKey.startsWith("videos/watermarked/")) {
       throw Object.assign(new Error("Video assets must use the private original and watermarked storage paths."), { status: 400, code: "INVALID_ASSET_PATH" });
     }
-    if (data.licenseVerified && !data.sourceReference) {
-      throw Object.assign(new Error("A rights or licence evidence reference is required before a video can be marked verified."), { status: 400, code: "RIGHTS_EVIDENCE_REQUIRED" });
-    }
     const base44 = context.getBase44();
     const entities = base44.asServiceRole.entities;
     const created = await entities.Video.create({
@@ -434,7 +431,6 @@ export const updateAdminVideo = createServerFn({method:"POST"}).middleware([requ
  .handler(async({data,context})=>{
   requireAdmin(context);
   const entities=context.getBase44().asServiceRole.entities,db=entities.Video,current=await db.get(data.videoId);
-  if(data.licenseStatus==="verified"&&!data.sourceReference&&!current.source_reference)throw Object.assign(new Error("A rights/source reference is required before verifying the licence."),{status:400});
   if(data.isFreeSample!==undefined&&data.isFreeSample!==!!current.is_free_sample){
     const locked=await readLockedFreeSamplePack(entities);
     if(locked)throw Object.assign(new Error("The fixed three-video sample pack is locked for every account and cannot be changed."),{status:409,code:"FREE_SAMPLE_PACK_LOCKED"});
@@ -473,8 +469,8 @@ export const publishVideo = createServerFn({ method: "POST" })
     const base44 = context.getBase44();
     const video = await base44.asServiceRole.entities.Video.get(data.videoId);
     const alreadyPublished = video.status === "published";
-    if (video.license_status !== "verified" || !video.source_reference || !video.storage_key || !video.watermarked_storage_key) {
-      throw Object.assign(new Error("Record a rights/licence evidence reference, verify the content licence and upload both private renditions before publishing."), { status: 409, code: "PUBLISH_REQUIREMENTS_NOT_MET" });
+    if (video.license_status !== "verified" || !video.storage_key || !video.watermarked_storage_key) {
+      throw Object.assign(new Error("Verify the content licence and upload both private renditions before publishing."), { status: 409, code: "PUBLISH_REQUIREMENTS_NOT_MET" });
     }
     const published = await base44.asServiceRole.entities.Video.update(video.id, {
       status: "published", published_at: new Date().toISOString(),
@@ -508,8 +504,8 @@ export const publishInternalAssetToCatalogue = createServerFn({ method: "POST" }
     if (!asset || asset.status === "archived" || !String(asset.storage_key || "").startsWith("videos/internal-library/")) {
       throw Object.assign(new Error("The internal source asset is unavailable."), { status: 404, code: "INTERNAL_ASSET_NOT_FOUND" });
     }
-    if (asset.rights_status !== "authorised" || !asset.rights_evidence_url) {
-      throw Object.assign(new Error("Only assets with authorised rights and a recorded rights-evidence URL can be published to the client catalogue."), { status: 409, code: "INTERNAL_ASSET_RIGHTS_NOT_CLEARED" });
+    if (asset.rights_status !== "authorised") {
+      throw Object.assign(new Error("Only assets with authorised rights can be published to the client catalogue."), { status: 409, code: "INTERNAL_ASSET_RIGHTS_NOT_CLEARED" });
     }
     if (!data.watermarkedStorageKey.startsWith("videos/watermarked/")) {
       throw Object.assign(new Error("The protected rendition must be stored in the private watermarked path."), { status: 400, code: "INVALID_WATERMARKED_PATH" });
@@ -523,7 +519,7 @@ export const publishInternalAssetToCatalogue = createServerFn({ method: "POST" }
     let video = asset.public_video_id ? await entities.Video.get(asset.public_video_id).catch(() => null) : null;
     if (!video) {
       const matchingDrafts = await entities.Video.filter(
-        { storage_key: asset.storage_key, source_reference: asset.rights_evidence_url },
+        { storage_key: asset.storage_key, storage_connection_id: asset.storage_connection_id },
         "-created_date", 1, 0,
       );
       video = matchingDrafts[0] || null;
@@ -545,7 +541,7 @@ export const publishInternalAssetToCatalogue = createServerFn({ method: "POST" }
       duration_seconds: Number(asset.duration_seconds || 0),
       creator_name: String(data.creatorName || "VICEHUB").slice(0, 80),
       ...(data.thumbnailDataUrl ? { thumbnail_url: data.thumbnailDataUrl } : {}),
-      source_reference: asset.rights_evidence_url,
+      ...(asset.rights_evidence_url ? { source_reference: asset.rights_evidence_url } : {}),
       license_status: "verified",
       storage_key: asset.storage_key,
       watermarked_storage_key: data.watermarkedStorageKey,

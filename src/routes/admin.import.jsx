@@ -1,59 +1,74 @@
-import {useCallback,useEffect,useState} from "react";
-import {createFileRoute,Link} from "@tanstack/react-router";
-import {AuthGateError,requireSignedIn} from "@/components/auth/AuthGate";
-import {createExternalVideoSource} from "@/lib/external-video-fns";
-import {ensureGoogleDriveLibraryFolders,importGoogleDriveVideo,listGoogleDriveFolders,listGoogleDriveVideoFiles,updateInternalVideoRights} from "@/lib/internal-video-fns";
-export const Route=createFileRoute("/admin/import")({ssr:false,beforeLoad:requireSignedIn,errorComponent:AuthGateError,head:()=>({meta:[{title:"Importer une source — VICEHUB"},{name:"robots",content:"noindex,nofollow"}]}),component:ImportPage});
-const panel={maxWidth:980,background:"#141d2b",padding:"clamp(18px,3vw,28px)",border:"1px solid #2b374b",borderRadius:16,marginTop:22};
-const field={width:"100%",boxSizing:"border-box",padding:13,borderRadius:9,border:"1px solid #3a4961",background:"#080e18",color:"#fff",fontSize:14};
-const primary={padding:"12px 16px",border:0,borderRadius:9,background:"#a6f36b",color:"#11170c",fontWeight:900,cursor:"pointer"};
-const secondary={padding:"11px 14px",border:"1px solid #40506a",borderRadius:9,background:"#1a2638",color:"#fff",fontWeight:700,cursor:"pointer"};
-function formatBytes(value){const n=Number(value||0);if(!n)return "Taille inconnue";const units=["B","KB","MB","GB","TB"];const i=Math.min(Math.floor(Math.log(n)/Math.log(1024)),4);return (n/1024**i).toFixed(i?1:0)+" "+units[i];}
-function ImportPage(){
- const{user}=Route.useRouteContext();
- const[url,setUrl]=useState("");const[title,setTitle]=useState("");const[rights,setRights]=useState(true);
- const[tab,setTab]=useState("drive");const[busy,setBusy]=useState(false);const[msg,setMsg]=useState("");const[err,setErr]=useState("");
- const[driveQuery,setDriveQuery]=useState("");const[folderId,setFolderId]=useState("root");const[folderPath,setFolderPath]=useState([{id:"root",name:"Mon Drive"}]);
- const[rightsStatus,setRightsStatus]=useState("pending");const[rightsEvidenceUrl,setRightsEvidenceUrl]=useState("");
- const[folders,setFolders]=useState([]);const[files,setFiles]=useState([]);const[nextPage,setNextPage]=useState(null);const[driveBusy,setDriveBusy]=useState(false);const[importing,setImporting]=useState("");
- const loadDrive=useCallback(async(parentId=folderId,query=driveQuery,pageToken="",append=false)=>{
-  setDriveBusy(true);setErr("");
-  try{const[f,v]=await Promise.all([listGoogleDriveFolders({data:{parentId}}),listGoogleDriveVideoFiles({data:{parentId,query,pageToken}})]);setFolders(f.folders||[]);setFiles(prev=>append?[...prev,...(v.files||[])]:v.files||[]);setNextPage(v.nextPageToken||null);}
-  catch(e){setErr(e?.message||"Impossible de lire Google Drive.");setFolders([]);setFiles([]);setNextPage(null);}
-  finally{setDriveBusy(false);}
- },[folderId,driveQuery]);
- useEffect(()=>{if(user?.role==="admin"&&tab==="drive")loadDrive(folderId,driveQuery);},[user?.role,tab,folderId,driveQuery,loadDrive]);
- if(user?.role!=="admin")return <main><h1>Access denied</h1></main>;
- const submitExternal=async e=>{e.preventDefault();setBusy(true);setErr("");setMsg("");try{const r=await createExternalVideoSource({data:{sourceUrl:url.trim(),title:title.trim(),rightsAttested:rights}});setMsg("Vidéo ajoutée. Vérifie ses droits puis valide sa publication.");setUrl("");setTitle("");}catch(x){setErr(x?.message||"Import impossible.");}finally{setBusy(false);}};
- const openFolder=folder=>{setFolderId(folder.id);setFolderPath(p=>[...p,{id:folder.id,name:folder.name}]);};
- const goBreadcrumb=index=>{const p=folderPath.slice(0,index+1);setFolderPath(p);setFolderId(p[p.length-1].id);};
- const makeStructure=async()=>{setDriveBusy(true);setErr("");setMsg("");try{const r=await ensureGoogleDriveLibraryFolders({data:{}});const root=r.folders.root;const originals=r.folders.originals;setFolderPath([{id:"root",name:"Mon Drive"},{id:root.id,name:root.name},{id:originals.id,name:originals.name}]);setFolderId(originals.id);setMsg("Structure VICEHUB créée dans Google Drive.");}catch(e){setErr(e?.message||"Création des dossiers impossible.");}finally{setDriveBusy(false);}};
- const importFile=async file=>{setImporting(file.id);setErr("");setMsg("");try{const r=await importGoogleDriveVideo({data:{fileId:file.id,rightsStatus, ...(rightsEvidenceUrl.trim()?{rightsEvidenceUrl:rightsEvidenceUrl.trim()}:{}),language:"en"}});if(r.alreadyImported){await updateInternalVideoRights({data:{assetId:r.asset.id,rightsStatus,...(rightsEvidenceUrl.trim()?{rightsEvidenceUrl:rightsEvidenceUrl.trim()}:{})}});}setMsg((r.alreadyImported?"Déjà importé — droits actualisés : ":"Importé dans la bibliothèque : ")+file.name+". Statut : "+rightsStatus+".");}catch(e){setErr(e?.message||"Import Drive impossible.");}finally{setImporting("");}};
- const goExternal=tab==="external";
- return <main style={{minHeight:"100vh",background:"#090e17",color:"#fff",padding:"30px max(16px,4vw)",fontFamily:"Inter,system-ui,sans-serif"}}>
-  <header style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:14,flexWrap:"wrap",borderBottom:"1px solid #263247",paddingBottom:18}}><Link to="/admin" style={{color:"#fff",textDecoration:"none",fontWeight:900}}>VICEHUB / ADMINISTRATION</Link><div style={{display:"flex",gap:14,flexWrap:"wrap"}}><Link to="/admin/video-library" style={{color:"#a6f36b"}}>Bibliothèque vidéo</Link><Link to="/admin" style={{color:"#a6f36b"}}>← Retour admin</Link></div></header>
-  <p style={{color:"#a6f36b",letterSpacing:".18em",marginTop:38,fontSize:10}}>SOURCE INGESTION / GOOGLE DRIVE</p><h1 style={{fontSize:"clamp(34px,5vw,58px)",letterSpacing:"-.04em",margin:"10px 0"}}>Importer une vidéo</h1>
-  <p style={{color:"#aab6c8",maxWidth:760,lineHeight:1.7}}>Parcourez les vidéos de votre Google Drive et ajoutez-les à la bibliothèque privée VICEHUB. Les fichiers restent dans Drive : VICEHUB enregistre leurs références et leurs métadonnées, sans dupliquer les originaux.</p>
-  <nav style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:24}}><button type="button" onClick={()=>{setTab("drive");setErr("");setMsg("");}} style={{...secondary,...(!goExternal?{background:"#a6f36b",color:"#11170c",borderColor:"#a6f36b"}:{})}}>Google Drive</button><button type="button" onClick={()=>{setTab("external");setErr("");setMsg("");}} style={{...secondary,...(goExternal?{background:"#a6f36b",color:"#11170c",borderColor:"#a6f36b"}:{})}}>Lien externe</button></nav>
-  {err&&<p role="alert" style={{color:"#ffadb5",maxWidth:980}}>{err}</p>}{msg&&<p role="status" style={{color:"#a6f3b7",maxWidth:980}}>{msg}</p>}
-  {tab==="drive"?<section style={panel}>
-   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}><div><h2 style={{margin:"0 0 5px",fontSize:22}}>Votre Google Drive</h2><p style={{color:"#91a0b5",margin:0,fontSize:13}}>Choisissez un dossier, puis importez les vidéos une par une.</p></div><button type="button" disabled={driveBusy} onClick={makeStructure} style={secondary}>{driveBusy?"Patientez…":"Créer les dossiers VICEHUB"}</button></div>
-   <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",margin:"20px 0 14px",fontSize:13}}>{folderPath.map((p,i)=><span key={p.id} style={{display:"flex",gap:8,alignItems:"center"}}>{i>0&&<span style={{color:"#64748b"}}>/</span>}<button type="button" onClick={()=>goBreadcrumb(i)} style={{border:0,background:"transparent",color:i===folderPath.length-1?"#a6f36b":"#c5d0df",cursor:"pointer",padding:0}}>{p.name}</button></span>)}</div>
-   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,margin:"14px 0"}}>
-    <label style={{display:"grid",gap:6,fontSize:12,color:"#b9c5d5"}}>Statut des droits à enregistrer
-     <select value={rightsStatus} onChange={e=>setRightsStatus(e.target.value)} style={field}><option value="pending">À vérifier — non publiable</option><option value="authorised">Autorisée — preuve écrite disponible</option><option value="restricted">Restreinte — diffusion interdite</option><option value="not_applicable">Non applicable</option></select>
-    </label>
-    <label style={{display:"grid",gap:6,fontSize:12,color:"#b9c5d5"}}>Lien vers la preuve écrite (obligatoire si autorisée)
-     <input type="url" value={rightsEvidenceUrl} onChange={e=>setRightsEvidenceUrl(e.target.value)} placeholder="https://…" style={field}/>
-    </label>
-   </div>
-   <input value={driveQuery} onChange={e=>setDriveQuery(e.target.value)} placeholder="Rechercher une vidéo dans ce dossier…" style={field}/>
-   {driveBusy?<p style={{color:"#aab6c8",padding:18}}>Lecture de Google Drive…</p>:<>
-    {folders.length>0&&<div style={{marginTop:16}}><h3 style={{fontSize:13,color:"#91a0b5",letterSpacing:".08em"}}>DOSSIERS</h3><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:9}}>{folders.map(folder=><button key={folder.id} type="button" onClick={()=>openFolder(folder)} style={{...secondary,textAlign:"left",display:"flex",gap:10,alignItems:"center"}}><span style={{fontSize:20}}>📁</span><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{folder.name}</span></button>)}</div></div>}
-    <div style={{marginTop:22}}><h3 style={{fontSize:13,color:"#91a0b5",letterSpacing:".08em"}}>VIDÉOS ({files.length})</h3>{files.length===0?<p style={{color:"#91a0b5"}}>Aucune vidéo trouvée dans ce dossier. Ouvrez un sous-dossier ou ajoutez vos vidéos dans Google Drive.</p>:<div style={{display:"grid",gap:9}}>{files.map(file=><article key={file.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:14,flexWrap:"wrap",background:"#0b121e",border:"1px solid #2b384d",borderRadius:11,padding:14}}><div style={{minWidth:220,flex:1}}><strong style={{display:"block",fontSize:14,overflowWrap:"anywhere"}}>{file.name}</strong><small style={{color:"#91a0b5"}}>{formatBytes(file.size)} · {file.modifiedTime?new Date(file.modifiedTime).toLocaleDateString("fr-FR"):"Date inconnue"} · {file.mimeType}</small></div><div style={{display:"flex",gap:8,alignItems:"center"}}>{file.webViewLink&&<a href={file.webViewLink} target="_blank" rel="noreferrer" style={{color:"#a6f36b",fontSize:12}}>Ouvrir Drive ↗</a>}<button type="button" disabled={!!importing||(rightsStatus==="authorised"&&!rightsEvidenceUrl.trim())} onClick={()=>importFile(file)} style={primary}>{importing===file.id?"Import…":"Ajouter à la bibliothèque"}</button></div></article>)}</div>}{nextPage&&<button type="button" disabled={driveBusy} onClick={()=>loadDrive(folderId,driveQuery,nextPage,true)} style={{...secondary,marginTop:12}}>Charger les vidéos suivantes</button>}</div>
-   </>}
-   <p style={{color:"#91a0b5",fontSize:12,lineHeight:1.6,marginTop:22}}>Le statut choisi est enregistré sur chaque vidéo. « Autorisée » exige un lien vers une preuve écrite. Les vidéos restent dans leur stockage et sont publiées après validation. L'import ne déplace ni ne supprime le fichier original. L'import ne déplace ni ne supprime le fichier original.</p>
-  </section>:<form onSubmit={submitExternal} style={{...panel,display:"grid",gap:13}}><h2 style={{margin:"0 0 5px",fontSize:22}}>Importer depuis un lien</h2><label htmlFor="source-url">Lien vidéo</label><input id="source-url" type="url" required value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://…" style={field}/><small style={{color:"#91a0b5"}}>Liens directs vers un fichier vidéo MP4, MOV ou WebM</small><label htmlFor="source-title" style={{marginTop:8}}>Titre de la source (facultatif)</label><input id="source-title" value={title} onChange={e=>setTitle(e.target.value)} placeholder="Récupéré automatiquement si disponible" style={field}/><label style={{display:"flex",gap:10,alignItems:"flex-start",marginTop:8,fontSize:13,lineHeight:1.5}}><input type="checkbox" checked={rights} onChange={e=>setRights(e.target.checked)} style={{marginTop:3}}/>Je confirme que VICEHUB dispose des droits nécessaires pour diffuser cette vidéo.</label><button disabled={busy||!url.trim()||!rights} style={{...primary,marginTop:8}}>{busy?"Ajout en cours…":"Ajouter la source →"}</button></form>}
-  <section style={{...panel,color:"#aab6c8",lineHeight:1.7}}><h2 style={{color:"#fff",fontSize:18,marginTop:0}}>Organisation recommandée dans Drive</h2><ul><li><strong>01 - ORIGINALS</strong> : vidéos sources conservées intactes.</li><li><strong>02 - PUBLISHED</strong> : </li><li><strong>03 - ARCHIVES</strong> : vidéos conservées pour référence.</li><li><strong>04 - PUBLISHED</strong> : contenus publiés dans le catalogue.</li></ul><p style={{fontSize:12,color:"#91a0b5"}}>La création des dossiers ne déplace aucun fichier existant. Les originaux restent à leur emplacement actuel.</p></section>
- </main>;
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { AuthGateError, requireSignedIn } from "@/components/auth/AuthGate";
+import { createExternalVideoSource } from "@/lib/external-video-fns";
+
+export const Route = createFileRoute("/admin/import")({
+  ssr: false,
+  beforeLoad: requireSignedIn,
+  errorComponent: AuthGateError,
+  component: ImportPage,
+});
+
+function ImportPage() {
+  const { user } = Route.useRouteContext();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState("");
+  if (user?.role !== "admin") return <main><h1>Accès refusé</h1></main>;
+
+  async function importLink(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    setResult("");
+    try {
+      const sourceUrl = String(form.get("url")).trim();
+      const host = new URL(sourceUrl).hostname;
+      if (host === "drive.google.com" || host === "docs.google.com") {
+        throw new Error("l'import direct depuis Drive attend la connexion du dossier privé. Pour importer maintenant, télécharge le MP4 depuis Drive, puis choisis « Depuis mon ordinateur ».");
+      }
+      const response = await createExternalVideoSource({
+        data: { sourceUrl, title: String(form.get("title")).trim(), rightsAttested: form.has("rights") },
+      });
+      setResult(response.alreadyImported ? "Ce lien est déjà dans la bibliothèque interne." : "Source ajoutée à la bibliothèque interne.");
+    } catch (cause) {
+      setError(cause?.message || "Impossible d'ajouter le lien.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <main style={{ minHeight: "100vh", background: "#090e17", color: "#fff", padding: "32px max(16px, 4vw)" }}>
+    <nav style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+      <Link to="/admin">Administration</Link>
+      <Link to="/admin/video-library">Bibliothèque interne</Link>
+    </nav>
+    <h1>Importer une vidéo</h1>
+    <section style={panel}>
+      <h2>Depuis mon ordinateur</h2>
+      <p>Choisis ton fichier vidéo pour préparer sa fiche dans le catalogue client.</p>
+      <Link to="/admin/videos">Choisir un fichier vidéo</Link>
+    </section>
+    <section style={panel}>
+      <h2>Depuis un lien vidéo</h2>
+      <p>Colle un lien direct vers un MP4, MOV ou WebM pour ajouter une source à la bibliothèque interne.</p>
+      <form onSubmit={importLink} style={{ display: "grid", gap: 12 }}>
+        <label>Lien vidéo<input name="url" type="url" required style={field} placeholder="https://exemple.com/video.mp4" /></label>
+        <label>Titre (facultatif)<input name="title" maxLength={180} style={field} /></label>
+        <label><input name="rights" type="checkbox" required /> Je confirme que VICEHUB peut utiliser cette vidéo.</label>
+        <button disabled={busy} type="submit">{busy ? "Ajout en cours..." : "Ajouter la source"}</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      {result && <p role="status">{result} <Link to="/admin/video-library">Ouvrir la bibliothèque</Link></p>}
+    </section>
+    <section style={panel}>
+      <h2>Google Drive</h2>
+      <p>La connexion directe du dossier privé reste à configurer. Pour importer un fichier Drive dès maintenant, récupère le MP4 puis utilise l'import depuis ton ordinateur.</p>
+    </section>
+  </main>;
 }
+
+const panel = { maxWidth: 760, marginTop: 18, padding: 22, border: "1px solid #2b374b", borderRadius: 12, background: "#141d2b" };
+const field = { display: "block", width: "100%", marginTop: 6, border: "1px solid #40506a", borderRadius: 8, padding: 10, background: "#090e17", color: "#fff" };

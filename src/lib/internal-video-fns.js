@@ -75,9 +75,6 @@ export const importGoogleDriveVideo = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     requireAdmin(context);
-    if (data.rightsStatus === "authorised" && !data.rightsEvidenceUrl) {
-      throw Object.assign(new Error("Written rights evidence is required before marking this Drive video authorised."), { status: 400, code: "RIGHTS_EVIDENCE_REQUIRED" });
-    }
     const db = context.getBase44().asServiceRole.entities;
     const existing = await db.InternalVideoAsset.filter({ google_drive_file_id: data.fileId }, "-created_date", 1, 0);
     if (existing.length) return { asset: existing[0], alreadyImported: true };
@@ -120,9 +117,6 @@ export const updateInternalVideoRights = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     requireAdmin(context);
-    if (data.rightsStatus === "authorised" && !data.rightsEvidenceUrl) {
-      throw Object.assign(new Error("Written rights evidence is required before marking this video authorised."), { status: 400, code: "RIGHTS_EVIDENCE_REQUIRED" });
-    }
     const db = context.getBase44().asServiceRole.entities;
     const asset = await db.InternalVideoAsset.get(data.assetId).catch(() => null);
     if (!asset || !(asset.google_drive_file_id || asset.storage_url || asset.source_url)) {
@@ -181,9 +175,6 @@ export const createInternalVideoAsset = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     requireAdmin(context);
-    if (data.rightsStatus === "authorised" && !data.rightsEvidenceUrl) {
-      throw Object.assign(new Error("Add a URL to written rights evidence before marking this asset authorised."), { status: 400, code: "RIGHTS_EVIDENCE_REQUIRED" });
-    }
     if (data.sourceUrl && !["http:", "https:"].includes(new URL(data.sourceUrl).protocol)) {
       throw Object.assign(new Error("Source references must use HTTP or HTTPS."), { status: 400, code: "INVALID_SOURCE_URL" });
     }
@@ -531,9 +522,6 @@ export const importLinkedStorageVideo = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data, context }) => {
     requireAdmin(context);
-    if (data.rightsStatus === "authorised" && !data.rightsEvidenceUrl) {
-      throw Object.assign(new Error("Written rights evidence is required before marking this video authorised."), { status: 400, code: "RIGHTS_EVIDENCE_REQUIRED" });
-    }
     const db = context.getBase44().asServiceRole.entities;
     const source = await db.VideoStorageSource.get(data.sourceId).catch(() => null);
     if (!source || !source.enabled) throw Object.assign(new Error("Storage source is unavailable."), { status: 404 });
