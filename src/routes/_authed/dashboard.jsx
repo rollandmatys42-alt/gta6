@@ -9,6 +9,7 @@ import { useAuth } from "@/lib/AuthContext";
 import "@/styles/client-dashboard.css";
 import "@/styles/vicehub-growth.css";
 import "@/styles/vicehub-2026-redesign.css";
+import "@/styles/creator-dashboard-v2.css";
 
 export const Route = createFileRoute("/_authed/dashboard")({
   ssr: false,
@@ -42,7 +43,7 @@ function DashboardPage() {
     setLoading(true);
     setError("");
     try {
-      await refreshMySubscription().catch(() => null);
+      
       const [accountResult, videoResult, newsResult, notificationResult, sampleResult] = await Promise.allSettled([
         getMyAccount(),
         listPublishedVideosPage({ data: { offset: 0, limit: 6 } }),
@@ -65,10 +66,10 @@ function DashboardPage() {
     }
   };
 
-  useEffect(() => { refresh(); }, [locale]);
+  useEffect(() => { refresh(); refreshMySubscription().then(() => getMyAccount()).then(setAccount).catch(() => {}); }, [locale]);
   useEffect(() => { getMyAffiliateDashboard().then(setReferral).catch(err => setReferralNotice(err?.message || "Affiliate dashboard is unavailable.")); }, []);
 
-  const firstName = "CREATOR";
+  
   const used = Number(account?.downloadsUsed || 0);
   const limit = Number(account?.downloadsLimit || 0);
   const remaining = Number(account?.downloadsRemaining || 0);
@@ -97,6 +98,8 @@ function DashboardPage() {
         title: video.title,
         onProgress: () => {},
       });
+      getFreeSamplePack().then(setSamplePack).catch(() => {});
+      getMyAccount().then(setAccount).catch(() => {});
     } catch (err) {
       setError(err?.message || "This download could not be authorised.");
     } finally {
@@ -105,28 +108,50 @@ function DashboardPage() {
   };
 
   return <SiteFrame eyebrow="VICEHUB / MEMBER HQ" workspace activeKey="overview">
-    <div className="member-home">
-      <section className="member-hero">
-        <div className="member-hero-copy">
-          <span className="member-kicker"><i/> YOUR VICEHUB MEMBERSHIP</span>
-          <p className="member-date">{new Intl.DateTimeFormat(localeMap[locale] || "en-GB", { weekday:"long", day:"numeric", month:"long" }).format(new Date()).toUpperCase()} · LEONIDA, FL</p>
-          <h1>WELCOME BACK,<br/><em>{firstName.toUpperCase()}.</em></h1>
-          <p className="member-hero-intro">Your next GTA VI drop is waiting. Find fresh videos, download your favourites and catch up on what is happening in Leonida.</p>
-          <div className="member-hero-actions"><Link to="/library">EXPLORE VIDEO LIBRARY <b>↗</b></Link><Link to="/news">LATEST GTA VI NEWS <b>↗</b></Link></div>
-        </div>
-        <div className="member-hero-art vh-member-image"><img src="https://www.rockstargames.com/VI/_next/static/media/Jason_Lucia_Rooftop_landscape.0c6p5do~-8~7..jpg?akim=1&imdensity=1&imwidth=1920" alt="Jason and Lucia in Leonida — official GTA VI artwork" /><span>VICE CITY</span><b>VI</b><small>THE MEMBER DISTRICT</small></div>
-      </section>
+    <div className="member-home vh-creator-dashboard">
+
 
       {error && <div className="member-alert" role="alert">{error}</div>}
 
-      <section className="member-notification-hq">
-        <div className="member-notification-heading"><div><span className="member-section-kicker">VICEHUB / LIVE DISPATCH</span><h2>MISSION <em>UPDATES.</em></h2><p>Your account activity, messages and important alerts.</p></div><span className="member-alert-count">{notifications.filter(n => !n.read_at).length} NEW</span></div>
-        <div className="member-notification-layout"><div className="member-notification-list">{notifications.length ? notifications.map(item => <button type="button" className={"member-notification-item" + (!item.read_at ? " unread" : "")} key={item.id} onClick={() => openNotification(item)}><span className="member-notification-glyph" aria-hidden="true"><svg viewBox="0 0 48 32" focusable="false"><rect x="1.5" y="1.5" width="45" height="29" rx="4" fill="#173d32" stroke="#9ee7bd" strokeWidth="2"/><rect x="5" y="5" width="38" height="21" rx="2" fill="none" stroke="#9ee7bd" strokeWidth="1"/><circle cx="24" cy="16" r="8" fill="none" stroke="#9ee7bd" strokeWidth="1.5"/><text x="24" y="20" textAnchor="middle" fontSize="12" fontWeight="900" fill="#d8ffe6">$</text></svg></span><span className="member-notification-copy"><b>{item.title}</b><small>{item.body}</small><time>{dateLabel(item.created_date, locale)}</time></span><i>↗</i></button>) : <div className="member-notification-empty">NO NEW DISPATCHES. IMPORTANT ACCOUNT UPDATES WILL APPEAR HERE.</div>}</div><Link to="/messages" className="member-message-shortcut"><span className="member-message-glyph">✉</span><b>PRIVATE MESSAGES</b><small>Open your creator inbox</small><i>OPEN INBOX ↗</i></Link></div>
-      </section>
+
+
+
+
+
+
+
+
+      <header className="vh-creator-intro"><div><span>VICEHUB / CREATOR HQ</span><h1>Welcome back, creator.</h1><p>Your next drop starts here.</p></div><Link to="/library">Explore library ↗</Link></header>
+      <div className="vh-creator-stats"><article><small>FREE VIDEOS LEFT</small><strong>{samplePack ? samplePack.downloadsRemaining : "—"}</strong></article><article><small>MONTHLY DOWNLOADS LEFT</small><strong>{account ? remaining : "—"}</strong></article><article><small>MEMBERSHIP</small><strong>{account ? planName : "—"}</strong><Link to="/subscription">Manage ↗</Link></article></div>
       <section className="member-free-sample">
         <div className="member-free-sample-head"><div><span className="member-section-kicker">VICEHUB / FIRST DROP</span><h2>YOUR 3 FREE <em>VIDEO TRIAL.</em></h2><p>Every new member receives the same three selected videos. Each can be downloaded once, with the VICEHUB watermark. The pack is fixed for every account and does not refresh monthly.</p></div><span className="member-free-sample-count">{samplePack?.downloadsRemaining ?? 3}<small>/ 3 LEFT</small></span></div>
-        {samplePack?.packReady ? <div className="member-free-sample-grid">{samplePack.videos.map(video=><article className="member-free-sample-item" key={video.id}><div className="member-free-sample-image"><img src={videoThumbnail(video)} alt={video.title ? `${video.title} thumbnail` : "GTA VI video thumbnail"} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src="https://www.rockstargames.com/VI/_next/static/media/Jason_Lucia_Rooftop_landscape.0c6p5do~-8~7..jpg?akim=1&imdensity=1&imwidth=1920";}}/></div><div><small>{video.category} · {(video.language||"en").toUpperCase()}</small><b>{video.title}</b><p>{video.description}</p><button type="button" disabled={busyVideo===video.id||(samplePack.downloadedVideoIds||[]).includes(video.id)} onClick={()=>download(video)}>{busyVideo===video.id?"PREPARING…":(samplePack.downloadedVideoIds||[]).includes(video.id)?"ALREADY DOWNLOADED":"DOWNLOAD FREE VIDEO ↓"}</button></div></article>)}</div> : <div className="member-free-sample-empty">The free sample pack will appear here as soon as the three rights-cleared videos have been selected and published. The pack is identical for every new member.</div>}
+        {samplePack?.packReady ? <div className="member-free-sample-grid">{samplePack.videos.map(video=><article className="member-free-sample-item" key={video.id}><div className="member-free-sample-image"><img src={videoThumbnail(video)} alt={video.title ? `${video.title} thumbnail` : "GTA VI video thumbnail"} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src="https://www.rockstargames.com/VI/_next/static/media/Jason_Lucia_Rooftop_landscape.0c6p5do~-8~7..jpg?akim=1&imdensity=1&imwidth=1920";}}/></div><div><small>{video.category} · {(video.language||"en").toUpperCase()}</small><b>{video.title}</b><p>{video.description}</p><button type="button" disabled={busyVideo===video.id||(samplePack.downloadedVideoIds||[]).includes(video.id)} onClick={()=>download(video)}>{busyVideo===video.id?"PREPARING…":(samplePack.downloadedVideoIds||[]).includes(video.id)?"ALREADY DOWNLOADED":"DOWNLOAD FREE VIDEO ↓"}</button></div></article>)}</div> : <div className="member-free-sample-empty">{loading ? "Loading your free videos…" : "Your free pack is temporarily unavailable."} <button type="button" onClick={refresh}>Retry</button></div>}
       </section>
+      <section className="member-section">
+        <header className="member-section-head"><div><span className="member-section-kicker">THE DROP ZONE / JUST RELEASED</span><h2>NEW VIDEOS <em>TO DOWNLOAD.</em></h2><p>Only published, rights-verified videos appear here.</p></div><Link to="/library">VIEW ALL VIDEOS ↗</Link></header>
+        {loading && !videos.length ? <div className="member-empty">LOADING THE LATEST DROPS…</div> : newest.length ? <div className="member-video-grid">
+          {newest.slice(0,6).map((video,index)=><article className="member-video-card" key={video.id}>
+            <Link to="/library" className="member-video-image"><img src={videoThumbnail(video)} alt={video.title ? `${video.title} thumbnail` : "GTA VI video thumbnail"} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src="https://www.rockstargames.com/VI/_next/static/media/Jason_Lucia_Rooftop_landscape.0c6p5do~-8~7..jpg?akim=1&imdensity=1&imwidth=1920";}}/><i>{String(index+1).padStart(2,"0")}</i><small>{video.category || "GTA VI VIDEO"}</small></Link>
+            <div className="member-video-info"><h3>{video.title}</h3><p>{video.creator_name || "VICEHUB"} · {dateLabel(video.published_at,locale)}</p><button type="button" onClick={()=>download(video)} disabled={busyVideo===video.id}>{busyVideo===video.id ? "PREPARING…" : "↓ DOWNLOAD"}</button></div>
+          </article>)}
+        </div> : <div className="member-empty"><b>NO NEW VIDEO DROPS YET</b><p>When our team publishes a verified video, it will appear here automatically.</p><Link to="/library">OPEN THE VIDEO LIBRARY ↗</Link></div>}
+      </section>
+      <section className="member-overview">
+        <article className="member-plan-card">
+          <div className="member-card-top"><span>YOUR MEMBERSHIP</span><b className={account?.subscriptionStatus === "active" ? "member-status active" : "member-status"}>{String(account?.subscriptionStatus || "ACCOUNT").toUpperCase()}</b></div>
+          <h2>{planName}</h2>
+          <p>{account?.tier === "free" ? "Your free access includes a limited monthly download allowance." : "Your downloads are included with your current membership."}</p>
+          <div className="member-download-numbers"><strong>{remaining}<small>LEFT</small></strong><span><b>{used}</b> used of {limit || "—"} this month</span></div>
+          <div className="member-progress"><i style={{width: percent + "%"}}/></div>
+          <div className="member-plan-actions"><Link to="/subscription">MY SUBSCRIPTION ↗</Link><Link to="/library">DOWNLOAD VIDEOS ↗</Link>{account?.hasBillingCustomer ? <button type="button" onClick={manageBilling} disabled={billingBusy}>{billingBusy ? "OPENING BILLING…" : "MANAGE / CANCEL PLAN ↗"}</button> : <Link to="/#plans">VIEW MEMBERSHIPS ↗</Link>}</div>
+        </article>
+        <div className="member-shortcuts">
+          <Link to="/library"><span>01</span><b>VIDEO LIBRARY</b><small>Browse and download new drops</small><i>↗</i></Link>
+          <Link to="/news"><span>02</span><b>GTA VI NEWS</b><small>Fresh updates from Leonida</small><i>↗</i></Link>
+          <Link to="/creators"><span>03</span><b>CREATOR PROFILE</b><small>Manage your public profile</small><i>↗</i></Link>
+        </div>
+      </section>
+      <details className="vh-creator-details"><summary>Affiliate programme & payouts</summary>
       <section className="member-referral-card member-affiliate-card">
         <div className="member-referral-head"><div><span className="member-section-kicker">VICEHUB / AFFILIATE REWARDS</span><h2>INVITE CREATORS. <em>EARN CASH.</em></h2><p>Give a new member 5% off their first payment. Earn 20% of that first eligible payment after a 30-day validation period. No commission on renewals.</p></div><span className="member-referral-mark">20%</span></div>
         {referral ? <>
@@ -149,32 +174,13 @@ function DashboardPage() {
         {referralNotice && <p className="member-referral-notice" role="status">{referralNotice}</p>}
         <p className="member-affiliate-legal-note">Commissions are calculated on the first eligible subscription payment excluding separately stated tax, held for 30 days and paid only after approval. Stripe identity checks and payout timing apply. Tax reporting remains your responsibility.</p>
       </section>
-      <section className="member-overview">
-        <article className="member-plan-card">
-          <div className="member-card-top"><span>YOUR MEMBERSHIP</span><b className={account?.subscriptionStatus === "active" ? "member-status active" : "member-status"}>{String(account?.subscriptionStatus || "ACCOUNT").toUpperCase()}</b></div>
-          <h2>{planName}</h2>
-          <p>{account?.tier === "free" ? "Your free access includes a limited monthly download allowance." : "Your downloads are included with your current membership."}</p>
-          <div className="member-download-numbers"><strong>{remaining}<small>LEFT</small></strong><span><b>{used}</b> used of {limit || "—"} this month</span></div>
-          <div className="member-progress"><i style={{width: percent + "%"}}/></div>
-          <div className="member-plan-actions"><Link to="/subscription">MY SUBSCRIPTION ↗</Link><Link to="/library">DOWNLOAD VIDEOS ↗</Link>{account?.hasBillingCustomer ? <button type="button" onClick={manageBilling} disabled={billingBusy}>{billingBusy ? "OPENING BILLING…" : "MANAGE / CANCEL PLAN ↗"}</button> : <Link to="/#plans">VIEW MEMBERSHIPS ↗</Link>}</div>
-        </article>
-        <div className="member-shortcuts">
-          <Link to="/library"><span>01</span><b>VIDEO LIBRARY</b><small>Browse and download new drops</small><i>↗</i></Link>
-          <Link to="/news"><span>02</span><b>GTA VI NEWS</b><small>Fresh updates from Leonida</small><i>↗</i></Link>
-          <Link to="/creators"><span>03</span><b>CREATOR PROFILE</b><small>Manage your public profile</small><i>↗</i></Link>
-        </div>
+      </details>
+      <details className="vh-creator-details"><summary>Notifications & messages</summary>
+      <section className="member-notification-hq">
+        <div className="member-notification-heading"><div><span className="member-section-kicker">VICEHUB / LIVE DISPATCH</span><h2>MISSION <em>UPDATES.</em></h2><p>Your account activity, messages and important alerts.</p></div><span className="member-alert-count">{notifications.filter(n => !n.read_at).length} NEW</span></div>
+        <div className="member-notification-layout"><div className="member-notification-list">{notifications.length ? notifications.map(item => <button type="button" className={"member-notification-item" + (!item.read_at ? " unread" : "")} key={item.id} onClick={() => openNotification(item)}><span className="member-notification-glyph" aria-hidden="true"><svg viewBox="0 0 48 32" focusable="false"><rect x="1.5" y="1.5" width="45" height="29" rx="4" fill="#173d32" stroke="#9ee7bd" strokeWidth="2"/><rect x="5" y="5" width="38" height="21" rx="2" fill="none" stroke="#9ee7bd" strokeWidth="1"/><circle cx="24" cy="16" r="8" fill="none" stroke="#9ee7bd" strokeWidth="1.5"/><text x="24" y="20" textAnchor="middle" fontSize="12" fontWeight="900" fill="#d8ffe6">$</text></svg></span><span className="member-notification-copy"><b>{item.title}</b><small>{item.body}</small><time>{dateLabel(item.created_date, locale)}</time></span><i>↗</i></button>) : <div className="member-notification-empty">NO NEW DISPATCHES. IMPORTANT ACCOUNT UPDATES WILL APPEAR HERE.</div>}</div><Link to="/messages" className="member-message-shortcut"><span className="member-message-glyph">✉</span><b>PRIVATE MESSAGES</b><small>Open your creator inbox</small><i>OPEN INBOX ↗</i></Link></div>
       </section>
-
-      <section className="member-section">
-        <header className="member-section-head"><div><span className="member-section-kicker">THE DROP ZONE / JUST RELEASED</span><h2>NEW VIDEOS <em>TO DOWNLOAD.</em></h2><p>Only published, rights-verified videos appear here.</p></div><Link to="/library">VIEW ALL VIDEOS ↗</Link></header>
-        {loading && !videos.length ? <div className="member-empty">LOADING THE LATEST DROPS…</div> : newest.length ? <div className="member-video-grid">
-          {newest.slice(0,6).map((video,index)=><article className="member-video-card" key={video.id}>
-            <Link to="/library" className="member-video-image"><img src={videoThumbnail(video)} alt={video.title ? `${video.title} thumbnail` : "GTA VI video thumbnail"} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src="https://www.rockstargames.com/VI/_next/static/media/Jason_Lucia_Rooftop_landscape.0c6p5do~-8~7..jpg?akim=1&imdensity=1&imwidth=1920";}}/><i>{String(index+1).padStart(2,"0")}</i><small>{video.category || "GTA VI VIDEO"}</small></Link>
-            <div className="member-video-info"><h3>{video.title}</h3><p>{video.creator_name || "VICEHUB"} · {dateLabel(video.published_at,locale)}</p><button type="button" onClick={()=>download(video)} disabled={busyVideo===video.id}>{busyVideo===video.id ? "PREPARING…" : "↓ DOWNLOAD"}</button></div>
-          </article>)}
-        </div> : <div className="member-empty"><b>NO NEW VIDEO DROPS YET</b><p>When our team publishes a verified video, it will appear here automatically.</p><Link to="/library">OPEN THE VIDEO LIBRARY ↗</Link></div>}
-      </section>
-
+      </details>
       <section className="member-section member-news-section">
         <header className="member-section-head"><div><span className="member-section-kicker">THE LEONIDA DISPATCH</span><h2>WHAT'S <em>HAPPENING.</em></h2><p>Recent GTA VI stories, with their sources clearly identified.</p></div><Link to="/news">ALL NEWS ↗</Link></header>
         {news.length ? <div className="member-news-grid">{news.slice(0,3).map((item,index)=><Link to="/news" className="member-news-card" key={item.id || index}><span>{String(item.confidence || item.source_type || "NEWS").toUpperCase()}</span><h3>{item.title}</h3><p>{item.summary}</p><small>{item.source_name || "VICEHUB NEWS"} · {dateLabel(item.published_at,locale)}</small><b>READ STORY ↗</b></Link>)}</div> : <div className="member-empty compact">{loading ? "LOADING THE LATEST NEWS…" : "NEW GTA VI NEWS WILL APPEAR HERE."}</div>}
