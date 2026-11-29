@@ -60,7 +60,7 @@ def export_one(item):
             rclone("copyto",str(src),"vicehub:"+filename,"--checksum")
             stat=json.loads(rclone("lsjson","--stat","--hash","vicehub:"+filename))
             with src.open("rb") as f: digest=hashlib.file_digest(f,"md5").hexdigest()
-            if not stat.get("ID") or stat.get("Size")!=src.stat().st_size or stat.get("Hashes",{}).get("MD5","").lower()!=digest:
+            if not stat.get("ID") or stat.get("Size")!=src.stat().st_size or {k.lower():v.lower() for k,v in stat.get("Hashes",{}).items()}.get("md5","")!=digest:
                 raise ValueError("La copie Drive n’a pas encore été confirmée.")
             with db(True) as con:
                 enqueue(con,"drive",stat["ID"],filename,"PeakCut")
