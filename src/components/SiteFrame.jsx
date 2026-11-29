@@ -154,7 +154,7 @@ export default function SiteFrame({ children, eyebrow = "VICEHUB / SHORT-FORM CL
       <footer className="fh-footer">
         <div className="fh-footer-grid">
           <div><div className="fh-brand-text">VICE<b>HUB</b></div><p>Curated short-form video clips across topics, languages and markets. Preview and download according to your membership.</p></div>
-          <div><h4>Explore</h4><Link to="/library">Video library</Link><Link to="/news">News</Link><Link to="/creators">Creators</Link><Link to="/community">Community</Link><Link to="/marketplace">Marketplace</Link><Link to="/shop">Shop</Link></div>
+          <div><h4>Explore</h4><Link to="/library">Video library</Link><Link to="/news">News</Link><Link to="/creators">Creators</Link><Link to="/community">Community</Link><Link to="/marketplace">Marketplace</Link></div>
           <div><h4>Account</h4><Link to="/dashboard">My account</Link><Link to="/messages">Messages</Link><Link to="/subscription">Membership</Link></div>
           <div><h4>Legal</h4><Link to="/terms">{translate(locale, "footer.terms")}</Link><Link to="/privacy">{translate(locale, "footer.privacy")}</Link><Link to="/copyright">{translate(locale, "footer.copyright")}</Link><Link to="/cookies">Cookies</Link><Link to="/refunds">Refunds</Link><Link to="/contact">Contact</Link></div>
         </div>
