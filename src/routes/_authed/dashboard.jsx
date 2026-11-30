@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import SiteFrame from "@/components/SiteFrame";
+import ViceClubShell from "@/components/ViceClubShell";
 import { getMyAccount, refreshMySubscription, listPublishedVideosPage, getNewsFeed, createStripePortalSession, getMyNotifications, markNotificationRead, getFreeSamplePack } from "@/lib/server-fns";
 import { getMyAffiliateDashboard, startAffiliatePayoutOnboarding, requestAffiliatePayout } from "@/lib/affiliate-fns";
 import { downloadCleanVideo } from "@/lib/video-download";
@@ -107,7 +107,7 @@ function DashboardPage() {
     }
   };
 
-  return <SiteFrame eyebrow="VICEHUB / MEMBER HQ" workspace activeKey="overview">
+  return <ViceClubShell active="home">
     <div className="member-home vh-creator-dashboard">
 
 
@@ -187,5 +187,5 @@ function DashboardPage() {
       </section>
       <footer className="member-footer"><span>VICEHUB / MEMBER HQ</span><span>INDEPENDENT FAN PLATFORM · NOT AFFILIATED WITH ROCKSTAR GAMES</span><button type="button" onClick={logout}>SIGN OUT ↗</button></footer>
     </div>
-  </SiteFrame>;
+  </ViceClubShell>;
 }
