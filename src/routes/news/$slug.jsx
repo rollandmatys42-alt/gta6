@@ -1,58 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
-import SiteFrame from "@/components/SiteFrame";
-import { getNewsArticleBySlug } from "@/lib/server-fns";
-import "@/styles/newsroom.css";
-
-export const Route = createFileRoute("/news/$slug")({
-  loader: ({ params }) => getNewsArticleBySlug({ data: { slug: params.slug } }),
-  head: ({ loaderData }) => {
-    const article = loaderData;
-    const title = article?.title ? article.title + " — VICEHUB" : "GTA VI News — VICEHUB";
-    const description = article?.summary || "Sourced GTA VI reporting from the VICEHUB newsroom.";
-    const canonical = "https://gta6-creator-hub-c26cc578.base44.app/news/" + (article?.slug || "");
-    return {
-      meta: [
-        { title }, { name: "description", content: description },
-        { property: "og:type", content: "article" },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        ...(article?.image_url ? [{ property: "og:image", content: article.image_url }] : []),
-        { property: "og:url", content: canonical },
-        { name: "twitter:card", content: article?.image_url ? "summary_large_image" : "summary" },
-        { name: "twitter:title", content: title },
-        { name: "twitter:description", content: description },
-      ],
-      links: [{ rel: "canonical", href: canonical }],
-    };
-  },
-  component: NewsArticlePage,
-});
-
-function NewsArticlePage() {
-  const article = Route.useLoaderData();
-  const paragraphs = String(article.body || "").split(/\n{2,}/).map(value => value.trim()).filter(Boolean);
-  const canonical = "https://gta6-creator-hub-c26cc578.base44.app/news/" + article.slug;
-  const structuredData = JSON.stringify({
-    "@context":"https://schema.org","@type":"NewsArticle",
-    headline:article.title,description:article.summary,datePublished:article.published_at,
-    dateModified:article.last_verified_at||article.published_at,
-    image:article.image_url?[article.image_url]:undefined,
-    author:{"@type":"Organization","name":"VICEHUB Newsroom"},
-    publisher:{"@type":"Organization","name":"VICEHUB","logo":{"@type":"ImageObject","url":"https://gta6-creator-hub-c26cc578.base44.app/icons/vicehub-512.svg"}},
-    mainEntityOfPage:canonical,citation:article.source_url
-  }).replace(/</g,"\\u003c");
-  const label = ({official:"OFFICIAL",confirmed:"CONFIRMED",reported:"REPORTED",rumour:"RUMOUR",theory:"THEORY",opinion:"OPINION"})[article.confidence] || "NEWS";
-  return <SiteFrame eyebrow="VICEHUB / THE LEONIDA DISPATCH">\n    <script type="application/ld+json" dangerouslySetInnerHTML={{__html:structuredData}}/>
-    <article className="nr-article-page">
-      <div className="nr-article-page-kicker">{article.source_type?.toUpperCase() || "EDITORIAL"} / {label}</div>
-      <h1>{article.title}</h1>
-      <p className="nr-article-page-summary">{article.summary}</p>
-      <div className="nr-article-page-meta"><span>{article.source_name}</span><time dateTime={article.published_at}>{article.published_at ? new Date(article.published_at).toLocaleString("en-GB",{dateStyle:"long",timeStyle:"short",timeZone:"UTC"})+" UTC" : "VICEHUB NEWS DESK"}</time></div>
-      <figure className="nr-article-page-cover"><img src={article.image_url || "/vicehub-news-placeholder.svg"} alt={article.image_alt || article.title}/>{article.image_url && <figcaption>{article.image_alt || article.title}</figcaption>}</figure>
-      <div className="nr-article-page-body">{paragraphs.map((paragraph,index)=><p key={index}>{paragraph}</p>)}</div>
-      <aside className="nr-article-page-source"><small>ORIGINAL SOURCE / PRIMARY REFERENCE</small><b>{article.source_name}</b><a href={article.source_url} target="_blank" rel="noopener noreferrer">Read the original source ↗</a></aside>
-      <p className="nr-article-page-disclaimer">VICEHUB is an independent fan publication and is not affiliated with Rockstar Games or Take-Two Interactive. Reporting is labelled by source and confidence; rumours are not presented as confirmed facts.</p>
-      <a className="nr-back" href="/news">← BACK TO THE NEWSROOM</a>
-    </article>
-  </SiteFrame>;
-}
+import NewsIllustration from "@/components/NewsIllustration";
+import {useState} from "react";import {createFileRoute,notFound} from "@tanstack/react-router";import SiteFrame from "@/components/SiteFrame";import NewsEmailPanel from "@/components/NewsEmailPanel";import {getNewsArticleBySlug} from "@/lib/server-fns";import {getLiveNews} from "@/lib/newswire-fns";import {ArrowLeft,ArrowRight,ExternalLink,Copy,Share2,Clock} from "lucide-react";import "@/styles/newsroom.css";import "@/styles/editorial-daily.css";
+const SITE="https://gta6-creators.base44.app";
+export const Route=createFileRoute("/news/$slug")({loader:async({params})=>{const article=await getNewsArticleBySlug({data:{slug:params.slug}});if(!article||article.status!=="published")throw notFound();const related=await getLiveNews({data:{locale:article.locale||"en",offset:0,limit:8}}).catch(()=>[]);return {article,related:related.filter(a=>a.id!==article.id&&(!article.translation_group||a.translation_group!==article.translation_group)).slice(0,3)};},head:({loaderData})=>{const a=loaderData?.article,title=a?.title?a.title+" — VICEHUB":"GTA VI News — VICEHUB",url=SITE+"/news/"+(a?.slug||"");return {meta:[{title},{name:"description",content:a?.summary||"Independent GTA VI news"},{property:"og:title",content:title},{property:"og:description",content:a?.summary||""},{property:"og:type",content:"article"},{property:"og:url",content:url},{property:"article:published_time",content:a?.published_at||""},{property:"article:modified_time",content:a?.last_verified_at||a?.published_at||""},...(a?.image_url?[{property:"og:image",content:a.image_url}]:[]),{name:"twitter:card",content:a?.image_url?"summary_large_image":"summary"},...(a?.indexable===false?[{name:"robots",content:"noindex,follow"}]:[])],links:[{rel:"canonical",href:url}]};},component:Article});
+function Article(){const {article:a,related}=Route.useLoaderData(),fr=a.locale==="fr",t=(e,f)=>fr?f:e,url=SITE+"/news/"+a.slug,[msg,setMsg]=useState("");const format=d=>d?new Date(d).toLocaleString(fr?"fr-FR":"en-GB",{dateStyle:"long",timeStyle:"short",timeZone:"UTC"})+" UTC":"—";const label=({official:t("Official","Officiel"),confirmed:t("Confirmed","Confirmé"),reported:t("Reported","Rapporté"),rumour:t("Unconfirmed","Non confirmé"),theory:t("Theory","Théorie"),opinion:"Opinion"})[a.confidence]||"News";const structured=JSON.stringify({"@context":"https://schema.org","@type":"NewsArticle",headline:a.title,description:a.summary,datePublished:a.published_at,dateModified:a.last_verified_at||a.published_at,image:a.image_url?[a.image_url]:undefined,author:{"@type":"Organization",name:"VICEHUB Newsroom"},publisher:{"@type":"Organization",name:"VICEHUB",logo:{"@type":"ImageObject",url:SITE+"/icons/vicehub-512.svg"}},mainEntityOfPage:url,citation:a.source_url,inLanguage:a.locale||"en",isAccessibleForFree:true}).replace(/</g,"\\u003c");const share=async()=>{try{if(navigator.share)await navigator.share({title:a.title,url});else{await navigator.clipboard.writeText(url);setMsg(t("Link copied","Lien copié"))}}catch(e){if(e.name!=="AbortError")setMsg(t("Could not share","Partage indisponible"))}};
+return <SiteFrame eyebrow=""><script type="application/ld+json" dangerouslySetInnerHTML={{__html:structured}}/><div className="ed ed-article"><a className="ed-back" href="/news"><ArrowLeft size={17}/> {t("Back to news","Retour aux actualités")}</a><div className="ed-article-layout"><article lang={a.locale||"en"} className="ed-paper"><header><div className="ed-meta"><span className={"ed-status ed-"+a.confidence}>{label}</span><span>GTA VI</span></div><h1>{a.title}</h1><p className="ed-deck">{a.summary}</p><div className="ed-author"><div className="ed-author-icon">VH</div><div><b>VICEHUB Newsroom</b><time dateTime={a.published_at}>{format(a.published_at)}</time></div><button onClick={share}><Share2 size={17}/> {t("Share","Partager")}</button></div>{msg&&<p role="status">{msg}</p>}</header><figure><NewsIllustration article={a}/><figcaption>{a.image_alt||t("Editorial illustration · VICEHUB","Illustration éditoriale · VICEHUB")}</figcaption></figure>{["rumour","theory","opinion"].includes(a.confidence)&&<aside className="ed-warning"><b>{t("Not independently confirmed","Non confirmé indépendamment")}</b><p>{t("Treat this information as unverified, not an official announcement.","Cette information n’est pas une annonce officielle et reste à vérifier.")}</p></aside>}<div className="ed-body">{String(a.body||"").split(/\n{2,}/).map((p,i)=><p key={i}>{p}</p>)}</div><aside className="ed-source"><small>{t("SOURCE & TRANSPARENCY","SOURCE ET TRANSPARENCE")}</small><h3>{a.source_name}</h3>{a.source_published_at&&<p>{t("Source published","Publication de la source")}: {format(a.source_published_at)}</p>}<p>{a.editorial_method==="ai_assisted"?t("AI-assisted editorial brief. Consult the original source.","Article rédigé avec assistance IA. Consulte la source originale."):t("Editorial coverage","Traitement éditorial")}</p>{a.source_url&&/^https?:\/\//i.test(a.source_url)&&<a href={a.source_url} target="_blank" rel="noopener noreferrer">{t("Original source","Source originale")} <ExternalLink size={16}/></a>}<a href="/contact">{t("Report an error","Signaler une erreur")} <ArrowRight size={16}/></a></aside><p className="ed-disclaimer">{t("VICEHUB is independent and not affiliated with Rockstar Games or Take-Two Interactive.","VICEHUB est indépendant et n’est pas affilié à Rockstar Games ou Take-Two Interactive.")}</p></article><aside className="ed-article-side"><div className="ed-creator"><small>VICEHUB / CREATOR CLUB</small><h2>{t("Create more from GTA moments.","Crée davantage autour de GTA.")}</h2><p>{t("Explore the video library and available discovery clips. Usage rights apply.","Explore la bibliothèque et les clips découverte disponibles. Droits d’utilisation applicables.")}</p><a href="/library">{t("Explore videos","Explorer les vidéos")} <ArrowRight size={17}/></a><a href="/pricing">{t("Compare memberships","Comparer les offres")}</a></div><div className="ed-newsletter"><NewsEmailPanel/></div></aside></div>{related.length>0&&<section className="ed-related"><h2>{t("More from VICEHUB","À lire également")}</h2><div className="ed-grid">{related.map(r=><a key={r.id} href={"/news/"+r.slug} className="ed-story"><div className="ed-art"><NewsIllustration article={r}/></div><div className="ed-story-copy"><small>{r.source_name}</small><h2>{r.title}</h2><p>{r.summary}</p><span>{t("Read article","Lire l’article")} →</span></div></a>)}</div></section>}</div></SiteFrame>}
