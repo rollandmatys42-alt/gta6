@@ -8,7 +8,7 @@ export default function MemberPayoutPanel({fr=false,profileOnly=false,onChange})
  useEffect(()=>{load(true).catch(e=>setError(e.message||t("Unable to load payout profile.","Profil de paiement indisponible.")));},[]);
  const run=async(key,fn)=>{if(lock.current)return;lock.current=true;setBusy(key);setMessage("");setError("");try{await fn();}catch(e){setError(e.message||t("Action failed.","Action impossible."));}finally{lock.current=false;setBusy("");}};
  const money=(n,c=currency)=>new Intl.NumberFormat(fr?"fr-FR":"en-GB",{style:"currency",currency:c}).format(Number(n||0)/100);
- const dirty=!!data&&(method!==data.payoutMethod||method==="paypal"&&destination.trim()!==data.paypalDestination);
+ const dirty=!!data&&(method!==(data.payoutMethod||"stripe")||method==="paypal"&&destination.trim()!==data.paypalDestination);
  const open=data?.requests?.find(r=>r.currency===currency&&["requested","processing","failed"].includes(r.status));
  const available=data?.balances?.[currency]?.availableCents||0,min=data?.minimumPayoutCents?.[currency]||2500,recovery=data?.balances?.[currency]?.recoveryDueCents||0;
  const saved=!!data&&!dirty&&(method==="paypal"?!!data.paypalDestination:data.connect?.payoutsEnabled&&currency===data.connect?.defaultCurrency);
