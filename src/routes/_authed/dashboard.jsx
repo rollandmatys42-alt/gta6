@@ -4,7 +4,8 @@ import ViceClubShell from "@/components/ViceClubShell";
 import { getMyAccount, refreshMySubscription, listPublishedVideosPage, getNewsFeed, createStripePortalSession, getMyNotifications, markNotificationRead, getFreeSamplePack } from "@/lib/server-fns";
 import { getMyAffiliateDashboard, startAffiliatePayoutOnboarding, requestAffiliatePayout } from "@/lib/affiliate-fns";
 import { downloadCleanVideo } from "@/lib/video-download";
-import { listCatalog, issueCatalogTicket } from "@/lib/catalog-fns";
+import { listCatalog, issueCatalogTicket, catalogHighlights } from "@/lib/catalog-fns";
+import { HomeVideoRows } from "@/components/HomePolish";
 import { getCreatorAccount } from "@/lib/creator-partner-fns";
 import { useLocale } from "@/lib/i18n";
 import { useAuth } from "@/lib/AuthContext";
@@ -41,6 +42,10 @@ function DashboardPage() {
   const [heroError, setHeroError] = useState("");
   const [heroAccount, setHeroAccount] = useState(null);
   const [heroBusy, setHeroBusy] = useState("");
+  const [rankedClips, setRankedClips] = useState([]);
+  const [rankingLoading, setRankingLoading] = useState(true);
+  const [rankingError, setRankingError] = useState(false);
+  const [rankingRetry, setRankingRetry] = useState(0);
   const [referralBusy, setReferralBusy] = useState(false);
   const [referralNotice, setReferralNotice] = useState("");
   const [payoutCurrency, setPayoutCurrency] = useState("GBP");
@@ -116,6 +121,16 @@ function DashboardPage() {
     finally { setHeroBusy(""); }
   };
 
+  useEffect(() => {
+    let live=true;
+    setRankingLoading(true);
+    setRankingError(false);
+    catalogHighlights().then(result=>{
+      if(live) setRankedClips((result?.popular||[]).filter(v=>v.asset_type==="source"&&!v.is_test_product&&Number(v.download_count)>0).sort((a,b)=>Number(b.download_count)-Number(a.download_count)));
+    }).catch(()=>{if(live)setRankingError(true);}).finally(()=>{if(live)setRankingLoading(false);});
+    return ()=>{live=false;};
+  }, [rankingRetry]);
+
   const openNotification = async item => {
     if (!item.read_at) { try { await markNotificationRead({ data: { notificationId: item.id } }); setNotifications(current => current.map(n => n.id === item.id ? { ...n, read_at: new Date().toISOString() } : n)); } catch {} }
     if (item.target_url) window.location.assign(item.target_url);
@@ -179,6 +194,10 @@ function DashboardPage() {
         {!heroLoading&&!heroError&&heroClips.length===0&&<div className="member-free-sample-empty" role="status">No free discovery clips available. <button type="button" onClick={loadHeroClips}>Retry</button></div>}
       </section>
       </section>
+      <div className="vh-member-ranked lc">
+        <style>{`.vh-creator-dashboard .vh-member-ranked{min-width:0;padding:clamp(16px,2.8vw,38px);border-radius:12px;background:linear-gradient(105deg,#350054,#1d0030 65%,#23142f);color:#fff;overflow:hidden}.vh-member-ranked .hp-home-top{padding:0!important;margin:0!important;background:none!important;border:0}.vh-member-ranked .lc-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:0 0 22px}.vh-member-ranked .lc-head h2{color:#fff!important;font:800 clamp(24px,2.55vw,38px)/1.15 system-ui;letter-spacing:-.8px;margin:5px 0}.vh-member-ranked .lc-head .lc-kicker{color:#ffbc24!important;font-size:11px;letter-spacing:.12em;font-weight:850}.vh-member-ranked .lc-head p{color:#ead8ef!important;font-size:13px}.vh-member-ranked .lc-link{display:inline-flex;gap:5px;align-items:center;color:#ffd1b0!important;white-space:nowrap;font-size:12px;font-weight:750}.vh-member-ranked .hp-rank-rail .hp-rail{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:calc((100% - 36px)/2.5);gap:18px;padding:12px 3px 15px;align-items:start;scroll-snap-type:x proximity;overflow-x:auto}.vh-member-ranked .hp-home-top .hp-video-tile{display:grid;position:relative;isolation:isolate;container-type:inline-size;grid-template-columns:minmax(0,34fr) minmax(0,66fr);gap:8px 0;align-items:start;text-align:left;padding:0!important;min-width:0;border:0;background:none;overflow:visible;color:#fff}.vh-member-ranked .hp-home-top .hp-video-tile>.hp-rank{position:relative!important;inset:auto!important;grid-column:1;grid-row:1;align-self:stretch;width:100%!important;height:auto!important;display:flex;align-items:center;justify-content:center;z-index:1;font-family:"Barlow Condensed","Arial Narrow",Impact,sans-serif;font-size:clamp(48px,32cqi,138px)!important;font-weight:900;line-height:1!important;letter-spacing:0!important;-webkit-text-stroke:1.6px #ff84cf!important;color:#350054!important;text-shadow:0 2px 12px #ff2b9038;user-select:none;transform:none!important}.vh-member-ranked .hp-home-top .hp-video-cover{grid-column:2;grid-row:1;width:100%;aspect-ratio:2/3;max-height:310px;border-radius:5px;position:relative;z-index:2;background:#1d0030;box-shadow:0 6px 16px #1d003044}.vh-member-ranked .hp-home-top .hp-video-cover img{object-fit:cover;object-position:center}.vh-member-ranked .hp-home-top .hp-video-cover strong{color:#fff!important;font-size:13px;line-height:1.2;bottom:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.vh-member-ranked .hp-home-top .hp-video-tile>small{grid-column:2;grid-row:2;line-height:1.35;font-size:11px;color:#ead8ef;padding:0 2px}.vh-member-ranked .hp-home-top .hp-video-tile:hover .hp-video-cover,.vh-member-ranked .hp-home-top .hp-video-tile:focus-visible .hp-video-cover{box-shadow:0 0 0 2px #ff4cb9,0 8px 22px #1d003088}.vh-member-ranked .hp-rail-arrow{top:40%;background:#1d0030eb;color:#fff!important;border-color:#ff4cb977}.vh-member-ranked .vh-rank-motion-tools{display:flex;justify-content:flex-end;align-items:center;padding:3px 2px}.vh-member-ranked .vh-rank-motion-tools button{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:6px 10px;color:#ffbc24!important;background:#350054;border:1px solid #c045b688;border-radius:6px;font-size:11px}.vh-member-ranked .hp-home-preview h2{color:#fff!important}.vh-member-ranked .hp-home-preview p{color:#e4d7e5!important}.vh-member-ranked .vh-ranking-state{color:#fff;display:flex;align-items:center;gap:12px;min-height:80px}.vh-member-ranked .vh-ranking-state button{background:#59336a;color:#fff!important;border:1px solid #b57db5;border-radius:6px;padding:8px 12px}@media(max-width:730px){.vh-creator-dashboard .vh-member-ranked{padding:16px 12px}.vh-member-ranked .lc-head{align-items:flex-start;gap:8px;margin-bottom:10px}.vh-member-ranked .lc-head h2{font-size:23px}.vh-member-ranked .lc-head p{font-size:11px}.vh-member-ranked .hp-rank-rail .hp-rail{grid-auto-columns:clamp(172px,54vw,255px);gap:12px;padding-top:7px}.vh-member-ranked .hp-home-top .hp-video-tile>.hp-rank{font-size:clamp(44px,31cqi,90px)!important;-webkit-text-stroke-width:1.5px!important}.vh-member-ranked .hp-home-top .hp-video-cover strong{font-size:11px;left:6px;right:6px}.vh-member-ranked .hp-home-top .hp-video-tile>small{font-size:10px}}@media(prefers-reduced-motion:reduce){.vh-member-ranked .hp-rail{scroll-behavior:auto!important}}`}</style>
+        {rankingLoading||rankingError?<div className="vh-ranking-state" role="status">{rankingLoading?(locale==="fr"?"Chargement du Top 3…":"Loading Top 3…"):(locale==="fr"?"Classement indisponible.":"Ranking unavailable.")}{rankingError&&<button type="button" onClick={()=>setRankingRetry(n=>n+1)}>{locale==="fr"?"Réessayer":"Retry"}</button>}</div>:<HomeVideoRows group="top" popular={rankedClips} fr={locale==="fr"}/>}
+      </div>
       <div className="vh-creator-stats"><article><small>FREE VIDEOS LEFT</small><strong>{samplePack ? samplePack.downloadsRemaining : "—"}</strong></article><article><small>MONTHLY DOWNLOADS LEFT</small><strong>{account ? remaining : "—"}</strong></article><article><small>MEMBERSHIP</small><strong>{account ? planName : "—"}</strong><Link to="/subscription">Manage ↗</Link></article></div>
       <section className="member-section">
         <header className="member-section-head"><div><span className="member-section-kicker">THE DROP ZONE / JUST RELEASED</span><h2>NEW VIDEOS <em>TO DOWNLOAD.</em></h2><p>Only published, rights-verified videos appear here.</p></div><Link to="/library">VIEW ALL VIDEOS ↗</Link></header>
