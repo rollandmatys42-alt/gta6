@@ -73,7 +73,15 @@ export const getMyAffiliateDashboard = createServerFn({ method: "GET" }).middlew
       await db.ReferralProfile.update(profile.id, { stripe_connect_status: connect.status, payouts_enabled: connect.payoutsEnabled });
     } catch {}
   }
-  return { code: profile.referral_code, referralCount: credits.filter(c => c.status !== "reversed").length, balances, requests, adjustments, connect, minimumPayoutCents: MIN_PAYOUT_CENTS };
+  return { payoutMethod: profile.payout_method || "stripe", paypalDestination: profile.paypal_destination || "", code: profile.referral_code, referralCount: new Set(credits.filter(c => c.status !== "reversed").map(c=>c.referred_user_id)).size, balances, requests, adjustments, connect, minimumPayoutCents: MIN_PAYOUT_CENTS };
+});
+const paypalDestinationSchema=z.string().trim().max(254).refine(value=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)||/^https:\/\/(?:www\.)?paypal\.me\/[A-Za-z0-9]{1,100}\/?$/i.test(value),"Enter a PayPal email or a valid https://paypal.me/username link.");
+export const saveAffiliatePayoutProfile=createServerFn({method:"POST"}).middleware([requireUser]).validator(z.object({method:z.enum(["stripe","paypal"]),paypalDestination:z.string().trim().max(254).optional()})).handler(async({data,context})=>{
+ const db=dbFor(context),profile=await ensureProfile(db,context.user.id);
+ if(profile.status!=="active")throw Error("Referral profile unavailable.");
+ const destination=data.method==="paypal"?paypalDestinationSchema.parse(data.paypalDestination||""):"";
+ await db.ReferralProfile.update(profile.id,{payout_method:data.method,paypal_destination:destination});
+ return {success:true,method:data.method,paypalDestination:destination};
 });
 export const startAffiliatePayoutOnboarding = createServerFn({ method: "POST" }).middleware([requireUser])
   .validator(z.object({ country: z.enum(["GB", "FR", "IE", "DE", "ES", "IT", "NL", "BE", "LU", "US", "CA"]) }))
@@ -92,18 +100,26 @@ export const startAffiliatePayoutOnboarding = createServerFn({ method: "POST" })
       await db.ReferralProfile.update(profile.id, { stripe_connect_account_id: accountId, payout_country: data.country, stripe_connect_status: "onboarding", payouts_enabled: false });
     }
     const link = new URLSearchParams();
-    link.set("account", accountId); link.set("refresh_url", SITE_URL + "/dashboard?affiliate=refresh"); link.set("return_url", SITE_URL + "/dashboard?affiliate=return"); link.set("type", "account_onboarding");
+    link.set("account", accountId); link.set("refresh_url", SITE_URL + "/affiliate"); link.set("return_url", SITE_URL + "/affiliate"); link.set("type", "account_onboarding");
     const accountLink = await stripe("account_links", "POST", link);
     return { url: accountLink.url };
   });
 export const requestAffiliatePayout = createServerFn({ method: "POST" }).middleware([requireUser])
-  .validator(z.object({ currency: z.enum(["GBP", "EUR", "USD"]) }))
+  .validator(z.object({ currency: z.enum(["GBP", "EUR", "USD"]), method:z.enum(["stripe","paypal"]).default("stripe") }))
   .handler(async ({ data, context }) => {
     const db = dbFor(context), profile = await ensureProfile(db, context.user.id);
+    if(profile.status!=="active")throw Error("Referral profile unavailable.");
+    const manual=data.method==="paypal";
+    const destination=manual?paypalDestinationSchema.parse(profile.paypal_destination||""):"";
+    if(manual&&profile.payout_method!=="paypal")throw Error("Save PayPal as your payout method first.");
+    if(!manual){
     if (!profile.stripe_connect_account_id) throw Object.assign(new Error("Complete Stripe payout onboarding first."), { status: 409 });
     const account = await stripe("accounts/" + encodeURIComponent(profile.stripe_connect_account_id));
     if (!account.payouts_enabled || account.capabilities?.transfers !== "active") throw Object.assign(new Error("Stripe has not enabled payouts for this account yet. Complete any outstanding verification steps."), { status: 409 });
     if (String(account.default_currency || "").toUpperCase() !== data.currency) throw Object.assign(new Error("This Stripe payout account settles in " + String(account.default_currency || "an unsupported currency").toUpperCase() + ". Request a payout in that currency."), { status: 409 });
+    }
+    const adjustments=await db.AffiliateCommissionAdjustment.filter({user_id:context.user.id,currency:data.currency,status:"open"},"-created_date",1,0);
+    if(adjustments.length)throw Error("An outstanding commission adjustment requires reconciliation before a payout.");
     const open = await db.AffiliatePayoutRequest.filter({ user_id: context.user.id, currency: data.currency, status: { $in: ["requested", "processing", "failed"] } }, "-created_date", 1, 0);
     if (open.length) throw Object.assign(new Error("A payout request for this currency is already awaiting processing."), { status: 409 });
     const credits = await db.ReferralCredit.filter({ referrer_user_id: context.user.id, currency: data.currency, status: "available" }, "created_date", 2000, 0);
@@ -117,7 +133,7 @@ export const requestAffiliatePayout = createServerFn({ method: "POST" }).middlew
         if (!result?.updated) throw new Error("A commission changed while the payout was being requested. Refresh your balance and try again.");
         reserved.push(item);
       }
-      const payout = await db.AffiliatePayoutRequest.create({ user_id: context.user.id, amount_cents: amountCents, currency: data.currency, status: "requested", connected_account_id: profile.stripe_connect_account_id, allocations: reserved, idempotency_key: "affiliate-payout-" + crypto.randomUUID() });
+      const payout = await db.AffiliatePayoutRequest.create({ user_id: context.user.id, amount_cents: amountCents, currency: data.currency, status: "requested", connected_account_id: manual ? "" : profile.stripe_connect_account_id, payout_method:data.method, ...(manual?{paypal_destination:destination}:{}), allocations: reserved, idempotency_key: "affiliate-payout-" + crypto.randomUUID() });
       return { success: true, payout };
     } catch (error) {
       for (const item of reserved) {
@@ -159,6 +175,7 @@ export const processAffiliatePayout = createServerFn({ method: "POST" }).middlew
     requireAdmin(context);
     const db = dbFor(context), payout = await db.AffiliatePayoutRequest.get(data.payoutId);
     if (!payout || !["requested", "failed"].includes(payout.status)) throw Object.assign(new Error("This payout is no longer awaiting an administrative decision."), { status: 409 });
+    if(payout.payout_method==="paypal")throw Error("Use the dedicated manual PayPal controls for this request.");
     if (data.action === "reject") {
       if (payout.stripe_transfer_id) throw Object.assign(new Error("A Stripe transfer already exists for this request. It cannot be rejected; reconcile the transfer instead."), { status: 409 });
       for (const allocation of payout.allocations || []) {
@@ -200,3 +217,36 @@ export const processAffiliatePayout = createServerFn({ method: "POST" }).middlew
       throw error;
     }
   });
+
+export const getAdminPayoutAlerts=createServerFn({method:"GET"}).middleware([requireUser]).handler(async({context})=>{
+ requireAdmin(context);const db=dbFor(context);
+ const rows=await db.AffiliatePayoutRequest.filter({status:{$in:["requested","processing","failed"]}},"-created_date",200,0,["id","status","amount_cents","currency","payout_method","created_date"]);
+ const totals={GBP:0,EUR:0,USD:0};for(const p of rows)if(Object.hasOwn(totals,p.currency))totals[p.currency]+=Number(p.amount_cents||0);
+ return {count:rows.length,partial:rows.length===200,newCount:rows.filter(p=>p.status==="requested").length,totals};
+});
+export const processManualAffiliatePayout=createServerFn({method:"POST"}).middleware([requireUser]).validator(z.object({payoutId:z.string().min(1),action:z.enum(["prepare","confirm","reject"]),reference:z.string().trim().max(160).optional(),adminNote:z.string().max(1000).optional()})).handler(async({data,context})=>{
+ requireAdmin(context);const db=dbFor(context),p=await db.AffiliatePayoutRequest.get(data.payoutId);
+ if(!p||p.payout_method!=="paypal")throw Error("PayPal request unavailable.");
+ const note=data.adminNote||"",now=new Date().toISOString(),audit=async(action)=>db.AdminAuditLog.create({actor_user_id:context.user.id,actor_email:context.user.email||"",action,target_type:"AffiliatePayoutRequest",target_id:p.id,summary:action+" "+p.amount_cents+" "+p.currency,metadata_json:JSON.stringify({user_id:p.user_id,amount_cents:p.amount_cents,currency:p.currency})}).catch(()=>null);
+ const verify=async(allowPaid=false)=>{let sum=0;for(const a of p.allocations||[]){const credit=await db.ReferralCredit.get(a.credit_id),n=Number(a.amount_cents);if(!credit||credit.referrer_user_id!==p.user_id||credit.currency!==p.currency||!Number.isInteger(n)||n<=0)throw Error("Invalid commission allocation.");if(!(credit.status==="reserved"&&Number(credit.reserved_cents)===n)&&!(allowPaid&&credit.status==="paid"&&Number(credit.paid_cents)>=n))throw Error("Commission allocation changed; reconcile before continuing.");sum+=n;}if(sum!==Number(p.amount_cents))throw Error("Allocation total mismatch.");};
+ if(data.action==="prepare"){
+  if(p.status!=="requested")throw Error("Request is already being handled.");paypalDestinationSchema.parse(p.paypal_destination||"");await verify();
+  const adjustments=await db.AffiliateCommissionAdjustment.filter({user_id:p.user_id,currency:p.currency,status:"open"},"-created_date",1,0);if(adjustments.length)throw Error("Outstanding adjustment requires reconciliation.");
+  const locked=await db.AffiliatePayoutRequest.updateMany({id:p.id,status:"requested"},{$set:{status:"processing",processed_by:context.user.id,admin_note:note}});
+  if(!locked?.updated)throw Error("Another administrator is handling this request.");await audit("affiliate_paypal_prepared");return {success:true,status:"processing"};
+ }
+ if(data.action==="reject"){
+  if(p.status!=="requested"||p.external_payment_reference)throw Error("Only an unpaid request that has not entered processing can be rejected.");
+  const locked=await db.AffiliatePayoutRequest.updateMany({id:p.id,status:"requested"},{$set:{status:"processing",processed_by:context.user.id,admin_note:note}});
+  if(!locked?.updated)throw Error("Request changed.");
+  try{await verify();for(const a of p.allocations||[]){const r=await db.ReferralCredit.updateMany({id:a.credit_id,status:"reserved",reserved_cents:a.amount_cents},{$set:{status:"available",available_cents:a.amount_cents,reserved_cents:0}});if(!r?.updated)throw Error("Commission changed; manual reconciliation required.");}await db.AffiliatePayoutRequest.update(p.id,{status:"rejected",admin_note:note,processed_by:context.user.id,processed_at:now});await audit("affiliate_paypal_rejected");return {success:true,status:"rejected"};}catch(e){await db.AffiliatePayoutRequest.update(p.id,{status:"failed",admin_note:String(e.message||e).slice(0,1000)});throw e;}
+ }
+ if(p.status==="sent")return {success:true,status:"sent"};
+ if(p.status!=="processing"&&!(p.status==="failed"&&p.external_payment_reference))throw Error("Prepare the payment first.");
+ const ref=data.reference||"";if(ref.length<4)throw Error("Enter the actual PayPal transaction reference after payment.");
+ if(p.external_payment_reference&&p.external_payment_reference!==ref)throw Error("Use the already recorded transaction reference; do not send another payment.");
+ const duplicate=await db.AffiliatePayoutRequest.filter({payout_method:"paypal",external_payment_reference:ref},"-created_date",5,0);if(duplicate.some(x=>x.id!==p.id))throw Error("This transaction reference is already linked to a different request.");
+ await verify(!!p.external_payment_reference);
+ if(!p.external_payment_reference){const lock=await db.AffiliatePayoutRequest.updateMany({id:p.id,status:"processing",$or:[{external_payment_reference:{$exists:false}},{external_payment_reference:null},{external_payment_reference:""}]},{$set:{external_payment_reference:ref,processed_by:context.user.id}});if(!lock?.updated){const current=await db.AffiliatePayoutRequest.get(p.id);if(current.external_payment_reference!==ref)throw Error("Another administrator already recorded a reference.");}}
+ try{for(const a of p.allocations||[]){const r=await db.ReferralCredit.updateMany({id:a.credit_id,status:"reserved",reserved_cents:a.amount_cents},{$inc:{paid_cents:a.amount_cents},$set:{status:"paid",available_cents:0,reserved_cents:0}});if(!r?.updated){const current=await db.ReferralCredit.get(a.credit_id);if(current.status!=="paid"||Number(current.paid_cents||0)<a.amount_cents)throw Error("Commission reconciliation required.");}}await db.AffiliatePayoutRequest.update(p.id,{status:"sent",external_payment_reference:ref,processed_by:context.user.id,processed_at:now,admin_note:note});await audit("affiliate_paypal_confirmed");return {success:true,status:"sent"};}catch(e){await db.AffiliatePayoutRequest.update(p.id,{status:"failed",external_payment_reference:ref,admin_note:String(e.message||e).slice(0,1000)});throw e;}
+});
