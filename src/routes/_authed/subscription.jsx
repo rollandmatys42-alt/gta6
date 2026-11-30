@@ -1,83 +1,13 @@
-import { useEffect, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import SiteFrame from "@/components/SiteFrame";
-import { createStripePortalSession, getMyAccount, refreshMySubscription } from "@/lib/server-fns";
-
-export const Route = createFileRoute("/_authed/subscription")({
-  ssr: false,
-  head: () => ({ meta: [{ title: "My Subscription — VICEHUB" }, { name: "robots", content: "noindex,nofollow" }] }),
-  component: MySubscriptionPage,
-});
-
-function MySubscriptionPage() {
-  const [account, setAccount] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  const refresh = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      await refreshMySubscription().catch(() => null);
-      setAccount(await getMyAccount());
-    } catch (e) {
-      setError(e?.message || "Your subscription details could not be loaded.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { refresh(); }, []);
-
-  const manage = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      const result = await createStripePortalSession();
-      if (!result?.url) throw new Error("The billing portal did not return a valid link.");
-      window.location.assign(result.url);
-    } catch (e) {
-      setError(e?.message || "The billing portal could not be opened.");
-      setBusy(false);
-    }
-  };
-
-  const active = account?.subscriptionStatus === "active";
-  const plan = account?.planName || (account?.tier === "free" ? "Free membership" : "Membership");
-  return <SiteFrame eyebrow="VICEHUB / MY SUBSCRIPTION" workspace activeKey="subscription">
-    <div className="vh-subscription-page">
-      <section className="vh-subscription-hero">
-        <div><span className="vh-subscription-kicker">VICEHUB MEMBER SERVICES / ACCOUNT VI</span>
-          <h1>MY <em>SUBSCRIPTION.</em></h1>
-          <p>Review your current membership, download allowance and billing controls.</p>
-        </div>
-        <div className="vh-subscription-emblem vh-subscription-art"><img src="https://www.rockstargames.com/VI/_next/static/media/Vice_City_27.0d2e~w_r93hmh.jpg?akim=1&imdensity=1&imwidth=1920" alt="Vice City — official GTA VI artwork" /><span>VICE CITY / VI</span></div>
-      </section>
-      {error && <div className="member-alert" role="alert">{error}</div>}
-      {loading ? <div className="vh-subscription-panel">LOADING YOUR MEMBERSHIP…</div> : <div className="vh-subscription-grid">
-        <section className="vh-subscription-panel vh-subscription-main">
-          <span className="vh-subscription-kicker">CURRENT MEMBERSHIP</span>
-          <div className="vh-subscription-plan-row"><h2>{plan}</h2><span className={active ? "vh-subscription-status active" : "vh-subscription-status"}>{String(account?.subscriptionStatus || "FREE").replaceAll("_"," ").toUpperCase()}</span></div>
-          <p>{account?.tier === "free" ? "You are currently using the free membership. Upgrade to unlock a larger monthly download allowance and member benefits." : "Your membership and included downloads are shown below."}</p>
-          <div className="vh-subscription-metrics">
-            <div><small>DOWNLOADS USED</small><b>{Number(account?.downloadsUsed || 0)}</b></div>
-            <div><small>DOWNLOADS REMAINING</small><b>{Number(account?.downloadsRemaining || 0)}</b></div>
-            <div><small>MONTHLY ALLOWANCE</small><b>{Number(account?.downloadsLimit || 0) || "—"}</b></div>
-          </div>
-          <div className="vh-subscription-actions">
-            {account?.hasBillingCustomer ? <button type="button" disabled={busy} onClick={manage}>{busy ? "OPENING SECURE BILLING…" : "MANAGE SUBSCRIPTION ↗"}</button> : <Link to="/#plans">COMPARE MEMBERSHIPS ↗</Link>}
-            <Link to="/dashboard">BACK TO DASHBOARD ↗</Link>
-          </div>
-        </section>
-        <aside className="vh-subscription-panel vh-subscription-help">
-          <span className="vh-subscription-kicker">BILLING CONTROL</span>
-          <h3>YOUR ACCOUNT. YOUR CONTROL.</h3>
-          <p>Payment methods, invoices, plan changes and cancellation are handled through the secure billing portal when a Stripe customer record is linked to your account.</p>
-          <p className="vh-subscription-footnote">If you cannot open billing, contact VICEHUB support before creating a second subscription.</p>
-          <Link to="/contact">CONTACT SUPPORT ↗</Link>
-        </aside>
-      </div>}
-    </div>
-  </SiteFrame>;
-}
+import MemberPayoutPanel from "@/components/MemberPayoutPanel";
+import {useLocale} from "@/lib/i18n";
+import {useEffect,useState} from "react";
+import {createFileRoute,Link} from "@tanstack/react-router";
+import {ArrowRight,UserRound,ShieldCheck,RefreshCw} from "lucide-react";
+import ViceClubShell,{useClubCopy} from "@/components/ViceClubShell";
+import {createStripePortalSession,refreshMySubscription} from "@/lib/server-fns";
+import {getCreatorAccount as getMyAccount} from "@/lib/creator-partner-fns";
+export const Route=createFileRoute("/_authed/subscription")({ssr:false,head:()=>({meta:[{title:"Membership — VICEHUB"},{name:"robots",content:"noindex,nofollow"}]}),component:Membership});
+function Membership(){const locale=useLocale();const {t}=useClubCopy(),[account,setAccount]=useState(null),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState("");
+const load=async()=>{setLoading(true);setError("");try{await refreshMySubscription().catch(()=>null);setAccount(await getMyAccount());}catch(e){setError(e?.message||t("Account unavailable","Compte indisponible"));}finally{setLoading(false);}};useEffect(()=>{load();},[]);
+const manage=async()=>{setBusy(true);setError("");try{const r=await createStripePortalSession();if(!r?.url)throw new Error("Billing unavailable.");window.location.assign(r.url);}catch(e){setError(e?.message||"Billing unavailable.");setBusy(false);}};
+return <ViceClubShell active="subscription"><div className="vc-intro"><div><span className="vc-eyebrow">CREATOR CLUB / ACCOUNT</span><h1>{t("My membership","Mon abonnement")}</h1><p>{t("Everything about your plan, in one place.","Toutes les informations sur ton abonnement, au même endroit.")}</p></div><button className="vc-quiet" disabled={loading} onClick={load}><RefreshCw size={17}/>{t("Refresh","Actualiser")}</button></div>{error&&<div className="vc-notice" role="alert">{error}</div>}<div className="vc-sub-grid"><section className="vc-card"><div className="vc-section-icon"><UserRound/></div><h2>{loading&&!account?t("Loading…","Chargement…"):account?.planName||(account?.tier==="free"?t("Free membership","Abonnement gratuit"):t("Membership","Abonnement"))}</h2>{account&&<><p>{String(account.subscriptionStatus||"free").replaceAll("_"," ")}</p><div className="vc-sub-metrics"><div><small>{t("Downloads remaining","Téléchargements restants")}</small><strong>{account.downloadsRemaining??"—"}</strong></div><div><small>{t("Used this month","Utilisés ce mois-ci")}</small><strong>{account.downloadsUsed??"—"}</strong></div><div><small>{t("Monthly allowance","Quota mensuel")}</small><strong>{account.downloadsLimit??"—"}</strong></div></div>{account.hasBillingCustomer?<button className="vc-primary" onClick={manage} disabled={busy}>{busy?t("Opening…","Ouverture…"):t("Manage billing / cancel","Gérer ou résilier")} <ArrowRight size={18}/></button>:<a className="vc-primary" href="/pricing">{t("View membership offers","Voir les offres")} <ArrowRight size={18}/></a>}</>}</section><aside className="vc-card"><div className="vc-section-icon"><ShieldCheck/></div><h2>{t("Need a hand?","Besoin d’aide ?")}</h2><p>{t("Manage payment methods, invoices and cancellation in the secure billing portal when available. Contact support if your account details look incorrect.","Gère tes moyens de paiement, factures et résiliation dans le portail sécurisé lorsqu’il est disponible. Contacte le support en cas d’erreur.")}</p><Link className="vc-textlink" to="/contact">{t("Contact support","Contacter le support")} <ArrowRight size={17}/></Link></aside></div><MemberPayoutPanel fr={locale==="fr"} profileOnly/></ViceClubShell>;}
