@@ -1,0 +1,82 @@
+{
+  "name": "LegacyReviewCandidate",
+  "type": "object",
+  "properties": {
+    "import_key": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "display_name": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "alternate_name": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "rating": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "language": {
+      "type": "string",
+      "enum": [
+        "fr",
+        "en"
+      ]
+    },
+    "review_text": {
+      "type": "string",
+      "maxLength": 800
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "confirmed",
+        "rejected"
+      ],
+      "default": "pending"
+    },
+    "source_review_id": {
+      "type": "string",
+      "maxLength": 128
+    },
+    "source_evidence": {
+      "type": "string",
+      "maxLength": 500
+    }
+  },
+  "required": [
+    "import_key",
+    "display_name",
+    "rating",
+    "language",
+    "review_text",
+    "status",
+    "source"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": false
+  }
+}
