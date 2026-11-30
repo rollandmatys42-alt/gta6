@@ -99,7 +99,7 @@ function PwaInstallButton() {
   return <span className="vh-pwa-install-wrap"><button type="button" className="vh-pwa-install" onClick={install}>↓ INSTALL APP</button>{message&&<span className="vh-pwa-install-message" role="status">{message}</span>}</span>;
 }
 
-export default function SiteFrame({ children, eyebrow = "VICEHUB / SHORT-FORM CLIP LIBRARY", workspace = false, activeKey = "" }) {
+export default function SiteFrame({ children, eyebrow = "VICEHUB / SHORT-FORM CLIP LIBRARY", workspace = false, activeKey = "", customHome = false }) {
   const locale = useLocale();
   const { isAuthenticated, logout } = useAuth();
   const [open, setOpen] = useState(false);
@@ -107,7 +107,7 @@ export default function SiteFrame({ children, eyebrow = "VICEHUB / SHORT-FORM CL
   const tx = key => translate(locale, key);
   const close = () => setOpen(false);
   const activeLabel = workspaceLinks.find(([, , key]) => key === activeKey);
-  return <div className={"platform-shell fh-shell" + (workspace ? " vh-workspace-mode" : "")}>
+  return <div className={"platform-shell fh-shell" + (workspace ? " vh-workspace-mode" : "") + (customHome ? " vh-home-v3" : "")}>
     {workspace ? <>
       <aside className="vh-workspace-sidebar">
         <Link to="/dashboard" className="vh-workspace-brand"><span className="vh-workspace-mark">VI</span><span>VICE<b>HUB</b><small>MEMBER WORKSPACE</small></span></Link>
