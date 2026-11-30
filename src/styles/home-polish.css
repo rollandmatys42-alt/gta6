@@ -36,3 +36,8 @@
 .vh-home-v3 .vd-home-showcase .vd-card>small:last-child{padding-bottom:12px}
 @media(max-width:900px){.vh-home-v3 .hp-editor-rail .hp-rail{grid-auto-columns:calc((100% - 24px)/3)}.vh-home-v3 .vd-home-showcase .vd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.vh-home-v3 .lc :is(.hp-home-top,.hp-collection-editors,.vd-home){padding:16px 12px;margin-bottom:24px}.vh-home-v3 .hp-home-top .hp-rank-rail .hp-rail{grid-auto-columns:78%;gap:12px}.vh-home-v3 .hp-editor-rail .hp-rail{grid-auto-columns:65%;gap:10px}.vh-home-v3 .vd-home-showcase .vd-feature{grid-template-columns:1fr;gap:0}.vh-home-v3 .vd-home-showcase .vd-feature-copy{padding:16px}.vh-home-v3 .vd-home-showcase .vd-grid{gap:8px}.vh-home-v3 .vd-home-showcase .vd-card>b{font-size:12px}}
+
+/* Full-bleed homepage hero only; retain approved content and palette. */
+.vh-home-v3 .lc>.lc-gta-hero{width:100%;max-width:none!important;margin:0 0 24px!important;box-sizing:border-box;border-radius:0!important;border-left:0!important;border-right:0!important;min-height:clamp(560px,calc(100svh - 78px),860px);padding-inline:clamp(24px,5vw,96px)}
+.vh-home-v3 .lc>.lc-gta-hero .lc-hero-bg{width:100%;height:100%;object-fit:cover}
+@media(max-width:730px){.vh-home-v3 .lc>.lc-gta-hero{min-height:0;padding:24px 17px 20px;margin-bottom:18px!important}}
