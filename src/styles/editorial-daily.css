@@ -11,3 +11,21 @@ body .ed-article .ed-body ul{list-style:disc;padding-left:1.4em;margin:0 0 1.25e
 .ed-article .ed-paper figure{margin-bottom:28px;overflow:hidden}.ed-article .ed-paper figure img,.ed-article .ed-paper figure svg{width:100%;height:auto;max-height:520px;aspect-ratio:16/9;object-fit:cover;border-radius:10px}
 .ed-article .ed-paper figcaption{margin-top:7px;line-height:1.5}
 @media(max-width:780px){body .ed-article .ed-body{font-size:17px;line-height:1.75}body .ed-article .ed-body h2{font-size:23px!important}}
+
+/* News-only Vice City palette, aligned with the homepage. */
+.ed{--ed-pink:#ff82b8;--ed-muted:#e0d5eb;color:#fff;background:radial-gradient(ellipse at 8% 0%,#ff4f9a26,transparent 42%),radial-gradient(ellipse at 96% 25%,#45dce21a,transparent 42%);}
+.ed .ed-mast{border-color:#ff4f9a55}
+.ed .ed-mast em{background:linear-gradient(110deg,#ff4f9a,#ffb36b 55%,#8d63f3);background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.ed .ed-mast small,.ed .ed-section-head small{color:#75e6e4}
+.ed :is(.ed-story,.ed-brief,.ed-source,.ed-social-watch,.ed-creator){background:radial-gradient(ellipse at 0% 0%,#ff4f9a22,transparent 65%),linear-gradient(145deg,#38204b88,#100b1caa);border:1px solid #ff82b84d;box-shadow:0 8px 28px #0a061233;backdrop-filter:blur(10px)}
+.ed .ed-story:hover{border-color:#ff4f9a;box-shadow:0 8px 30px #ff4f9a24}
+.ed .ed-story h2,.ed .ed-brief h3{color:#fff}
+.ed .ed-art{background:transparent}
+.ed .ed-nav button{color:#e0d5eb}
+.ed .ed-nav button[aria-pressed=true]{color:#ff91bf;border-color:#ff4f9a}
+.ed .ed-nav label{border-color:#75e6e455;background:#ffffff0e}
+.ed .ed-more,.ed .ed-empty button{background:linear-gradient(110deg,#ff4f9a,#8d63f3);border-color:transparent;color:white;font-weight:800}
+.ed .ed-status{background:color-mix(in srgb,var(--badge-tone,#ff91bf) 17%,transparent);border-color:color-mix(in srgb,var(--badge-tone,#ff91bf) 65%,transparent);color:var(--badge-tone,#ff91bf);border-radius:99px}
+.ed .ed-official{--badge-tone:#75e6e4}.ed .ed-confirmed{--badge-tone:#8df0c7}.ed .ed-reported{--badge-tone:#ff91bf}.ed .ed-unconfirmed{--badge-tone:#ffe08a}.ed .ed-leak{--badge-tone:#ff8b9d}.ed .ed-rumour{--badge-tone:#ffb36b}.ed .ed-estimate{--badge-tone:#c7afff}
+.ed .ed-byline svg{color:#75e6e4}
+.ed .ed-social-controls :is(select,button,a),.ed .ed-social-links a{background:#25113b;border-color:#ff82b866}
