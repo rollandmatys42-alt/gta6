@@ -4,6 +4,8 @@ import ViceClubShell from "@/components/ViceClubShell";
 import { getMyAccount, refreshMySubscription, listPublishedVideosPage, getNewsFeed, createStripePortalSession, getMyNotifications, markNotificationRead, getFreeSamplePack } from "@/lib/server-fns";
 import { getMyAffiliateDashboard, startAffiliatePayoutOnboarding, requestAffiliatePayout } from "@/lib/affiliate-fns";
 import { downloadCleanVideo } from "@/lib/video-download";
+import { listCatalog, issueCatalogTicket } from "@/lib/catalog-fns";
+import { getCreatorAccount } from "@/lib/creator-partner-fns";
 import { useLocale } from "@/lib/i18n";
 import { useAuth } from "@/lib/AuthContext";
 import "@/styles/client-dashboard.css";
@@ -34,6 +36,11 @@ function DashboardPage() {
   const [billingBusy, setBillingBusy] = useState(false);
   const [referral, setReferral] = useState(null);
   const [samplePack, setSamplePack] = useState(null);
+  const [heroClips, setHeroClips] = useState([]);
+  const [heroLoading, setHeroLoading] = useState(true);
+  const [heroError, setHeroError] = useState("");
+  const [heroAccount, setHeroAccount] = useState(null);
+  const [heroBusy, setHeroBusy] = useState("");
   const [referralBusy, setReferralBusy] = useState(false);
   const [referralNotice, setReferralNotice] = useState("");
   const [payoutCurrency, setPayoutCurrency] = useState("GBP");
@@ -76,6 +83,38 @@ function DashboardPage() {
   const percent = limit ? Math.min(100, Math.round(used / limit * 100)) : 0;
   const planName = account?.planName || (account?.tier === "free" ? "Free member" : "Membership");
   const newest = useMemo(() => [...videos].sort((a,b) => new Date(b.published_at || 0) - new Date(a.published_at || 0)), [videos]);
+
+  const loadHeroClips = async () => {
+    setHeroLoading(true);
+    setHeroError("");
+    const [clips, entitlement] = await Promise.allSettled([
+      listCatalog({data:{freeOnly:true,type:"source",query:"",sort:"new",offset:0,limit:12}}),
+      getCreatorAccount(),
+    ]);
+    if (clips.status === "fulfilled") setHeroClips((clips.value?.items || []).filter(v=>v.is_free_sample&&!v.is_test_product&&v.asset_type==="source").slice(0,3));
+    else setHeroError(clips.reason?.message || "Free videos could not be loaded.");
+    if (entitlement.status === "fulfilled") setHeroAccount(entitlement.value);
+    setHeroLoading(false);
+  };
+  useEffect(() => { if (user?.id) loadHeroClips(); }, [user?.id]);
+  const downloadHeroClip = async video => {
+    if (heroBusy) return;
+    setHeroBusy(video.id);
+    setHeroError("");
+    try {
+      const result = await issueCatalogTicket({data:{assetId:video.id,mode:"download",locale:locale==="fr"?"fr":"en"}});
+      if (!result?.url) throw new Error("Download unavailable.");
+      const link=document.createElement("a");
+      link.href=result.url;
+      link.download="";
+      link.referrerPolicy="no-referrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      getCreatorAccount().then(setHeroAccount).catch(()=>{});
+    } catch (err) { setHeroError(err?.message || "Download unavailable."); }
+    finally { setHeroBusy(""); }
+  };
 
   const openNotification = async item => {
     if (!item.read_at) { try { await markNotificationRead({ data: { notificationId: item.id } }); setNotifications(current => current.map(n => n.id === item.id ? { ...n, read_at: new Date().toISOString() } : n)); } catch {} }
@@ -125,8 +164,10 @@ function DashboardPage() {
       <section className="vh-member-full-hero" aria-label="Creator welcome and free videos">
         <header className="vh-creator-intro"><div><span>VICEHUB / CREATOR HQ</span><h1>Welcome back, {user?.full_name || user?.name || user?.email?.split("@")[0] || "creator"}.</h1><p>Your next drop starts here.</p></div><Link to="/library">Explore library ↗</Link></header>
       <section className="member-free-sample">
-        <div className="member-free-sample-head"><div><span className="member-section-kicker">VICEHUB / FIRST DROP</span><h2>YOUR 3 FREE <em>VIDEOS.</em></h2><p>Three selected videos, available once per account with the VICEHUB watermark.</p></div><span className="member-free-sample-count">{samplePack?.downloadsRemaining ?? "—"}<small>/ 3 LEFT</small></span></div>
-        {samplePack?.packReady ? <div className="member-free-sample-grid">{samplePack.videos.map(video=><article className="member-free-sample-item" key={video.id}><div className="member-free-sample-image"><img src={videoThumbnail(video)} alt={video.title ? `${video.title} thumbnail` : "GTA VI video thumbnail"} loading="lazy" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src="https://www.rockstargames.com/VI/_next/static/media/Jason_Lucia_Rooftop_landscape.0c6p5do~-8~7..jpg?akim=1&imdensity=1&imwidth=1920";}}/></div><div><small>{video.category} · {(video.language||"en").toUpperCase()}</small><b>{video.title}</b><p>{video.description}</p><button type="button" disabled={busyVideo===video.id||(samplePack.downloadedVideoIds||[]).includes(video.id)} onClick={()=>download(video)}>{busyVideo===video.id?"PREPARING…":(samplePack.downloadedVideoIds||[]).includes(video.id)?"ALREADY DOWNLOADED":"DOWNLOAD FREE VIDEO ↓"}</button></div></article>)}</div> : <div className="vh-hero-unavailable"><div className="member-free-sample-grid">{[1,2,3].map(n=><article className="vh-hero-placeholder" key={n}><span>0{n} / FREE VIDEO</span><b>{loading ? "Loading…" : "Not available yet"}</b></article>)}</div><div className="member-free-sample-empty" role="status">{loading ? "Loading your free videos…" : "Your free pack is temporarily unavailable."} {!loading && <button type="button" onClick={refresh}>Retry</button>}</div></div>}
+        <div className="member-free-sample-head"><div><span className="member-section-kicker">VICEHUB / FREE DISCOVERY</span><h2>YOUR 3 FREE <em>VIDEOS.</em></h2><p>Explore this month's free discovery selection. Downloads use your existing membership allowance.</p></div><span className="member-free-sample-count">{heroAccount?.tier==="free"?Math.min(3,Math.max(0,heroAccount.downloadsRemaining)):heroClips.length}<small>{heroAccount?.tier==="free"?"/ 3 LEFT":" FREE CLIPS"}</small></span></div>
+        <div className="member-free-sample-grid">{[0,1,2].map(index=>{const video=heroClips[index];return video?<article className="member-free-sample-item" key={video.id}><div className="member-free-sample-image"><img src={videoThumbnail(video)} alt={video.title ? `${video.title} thumbnail` : "GTA VI video thumbnail"} loading="eager" onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src="https://www.rockstargames.com/VI/_next/static/media/Jason_Lucia_Rooftop_landscape.0c6p5do~-8~7..jpg?akim=1&imdensity=1&imwidth=1920";}}/></div><div><small>FREE · {video.category} · {(video.language||"en").toUpperCase()}</small><b>{video.title}</b><p>{video.description}</p><button type="button" disabled={!!heroBusy||heroAccount?.downloadsRemaining===0} onClick={()=>downloadHeroClip(video)}>{heroBusy===video.id?"PREPARING…":heroAccount?.downloadsRemaining===0?"MONTHLY LIMIT REACHED":"DOWNLOAD FREE VIDEO ↓"}</button></div></article>:<article className="vh-hero-placeholder" key={"empty-"+index}><span>0{index+1} / FREE VIDEO</span><b>{heroLoading?"Loading…":"Not available yet"}</b></article>})}</div>
+        {heroError&&<div className="member-free-sample-empty" role="alert">{heroError} <button type="button" onClick={loadHeroClips}>Retry</button></div>}
+        {!heroLoading&&!heroError&&heroClips.length===0&&<div className="member-free-sample-empty" role="status">No free discovery clips available. <button type="button" onClick={loadHeroClips}>Retry</button></div>}
       </section>
       </section>
       <div className="vh-creator-stats"><article><small>FREE VIDEOS LEFT</small><strong>{samplePack ? samplePack.downloadsRemaining : "—"}</strong></article><article><small>MONTHLY DOWNLOADS LEFT</small><strong>{account ? remaining : "—"}</strong></article><article><small>MEMBERSHIP</small><strong>{account ? planName : "—"}</strong><Link to="/subscription">Manage ↗</Link></article></div>
