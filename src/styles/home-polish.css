@@ -65,3 +65,9 @@ body .vh-home-v3 .lc>.hp-proof{gap:8px!important;padding-block:15px!important}
 body .vh-home-v3 .hp-proof>div,body .vh-home-v3 .hp-proof>a{flex:1 1 28%;min-width:0}
 body .vh-home-v3 .hp-proof b{font-size:clamp(17px,5.5vw,26px)}
 }
+
+/* Homepage ranking: one fully visible digit in its own grid column. */
+body .vh-home-v3 .lc .hp-home-top .hp-video-tile>.hp-rank{position:relative!important;inset:auto!important;grid-column:1;grid-row:1;align-self:stretch;width:100%!important;height:auto!important;display:flex;align-items:center;justify-content:center;z-index:1;font-size:clamp(48px,32cqi,138px)!important;line-height:1!important;letter-spacing:0!important;-webkit-text-stroke:1.6px #ff84cf!important;color:#350054!important;overflow:visible!important;transform:none!important;text-shadow:0 2px 12px #ff2b9038}
+body .vh-home-v3 .lc .hp-home-top .hp-video-tile{grid-template-columns:minmax(0,34fr) minmax(0,66fr)!important}
+body .vh-home-v3 .lc .hp-proof .hp-actual-members{font-size:10px;opacity:.8}
+@media(max-width:730px){body .vh-home-v3 .lc .hp-home-top .hp-video-tile>.hp-rank{font-size:clamp(44px,31cqi,90px)!important;-webkit-text-stroke:1.5px #ff84cf!important}}
