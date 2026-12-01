@@ -37,6 +37,34 @@ export const getNativeStripeAvailability=createServerFn({method:"GET"}).handler(
 export const getAdminNativeStripeStatus=createServerFn({method:"POST"}).middleware([requireUser]).handler(async({context})=>{if(context.user?.role!=="admin")throw Error("Access denied.");const mode=nativeStripeMode(),webhookReady=nativeWebhookReady(),taxReady=secrets.get("STRIPE_TAX_ENABLED")==="true";const plans=await dbFor(context).SubscriptionPlan.filter({status:"active",tier_code:{$in:["starter","pro","premium"]}},"-updated_date",30,0);let prices=[],connected=false,catalogError="";if(mode!=="unavailable")try{prices=await nativePrices(mode);connected=true;}catch{catalogError="Impossible de lire le catalogue Stripe."; }
 const diagnostics=await Promise.all(plans.map(async p=>{const price=matchNativePrice(prices,p,mode);let taxBehavior="unavailable",detailError=false;if(price){try{const detail=await stripe("prices/"+encodeURIComponent(price.id));if(detail.id!==price.id||detail.livemode!==(mode==="live"))throw Error("Unexpected Stripe price.");taxBehavior=["inclusive","exclusive","unspecified"].includes(detail.tax_behavior)?detail.tax_behavior:"unavailable";}catch{detailError=true;}}return {tier:p.tier_code,currency:p.currency,amount:p.monthly_price_cents,matched:!!price,taxInclusive:taxBehavior==="inclusive",taxBehavior,detailError,priceId:price?.id||""};}));return {mode,webhookReady,taxReady,connected,catalogError,sandboxReady:sandboxReady(),checkedAt:new Date().toISOString(),plans:diagnostics};});
 
+// Only the existing, verified VICEHUB production prices may be changed.
+const inclusiveTargets=[
+ ["price_1Uhq2HQ6nDl1rxUpblfaqwpQ","starter","eur",999],
+ ["price_1Uhq2GQ6nDl1rxUpnHdNvu7E","starter","gbp",999],
+ ["price_1Uhq2GQ6nDl1rxUpXTCLImli","starter","usd",999],
+ ["price_1Uhq2CQ6nDl1rxUpdFWI4w9m","pro","eur",1999],
+ ["price_1Uhq2CQ6nDl1rxUpNmpZ9WuP","premium","eur",3499],
+ ["price_1Uhq2BQ6nDl1rxUpuNeO1Ifm","premium","gbp",3499],
+ ["price_1Uhq2BQ6nDl1rxUpQNlPQPFN","pro","gbp",1999],
+ ["price_1Uhq2BQ6nDl1rxUp1nDbTfkG","pro","usd",1999],
+ ["price_1Uhq2BQ6nDl1rxUp0JK8RMqa","premium","usd",3499]
+];
+function validInclusiveTarget(p,t){return p?.id===t[0]&&p.livemode===true&&p.active===true&&p.currency===t[2]&&p.unit_amount===t[3]&&p.recurring?.interval==="month"&&p.recurring?.interval_count===1&&p.product?.active===true&&((p.metadata?.app_id===STRIPE_APP_ID&&p.metadata?.tier_code===t[1])||(p.product?.metadata?.app_id===STRIPE_APP_ID&&p.product?.metadata?.tier_code===t[1]));}
+export const setAdminNativeStripeInclusive=createServerFn({method:"POST"}).middleware([requireUser]).validator(z.object({confirmation:z.literal("INCLUSIVE_9_LIVE_PRICES")})).handler(async({context})=>{
+ if(context.user?.role!=="admin")throw Error("Access denied.");
+ if(nativeStripeMode()!=="live")throw Error("Production Stripe unavailable.");
+ // Preflight all nine before any write; refuse exclusive or mismatched prices.
+ const read=id=>stripe("prices/"+encodeURIComponent(id)+"?expand%5B%5D=product");
+ const rows=await Promise.all(inclusiveTargets.map(t=>read(t[0])));
+ const errors=rows.flatMap((p,i)=>!validInclusiveTarget(p,inclusiveTargets[i])||!["unspecified","inclusive"].includes(p.tax_behavior)?[{tier:inclusiveTargets[i][1],currency:inclusiveTargets[i][2],status:"blocked"}]:[]);
+ if(errors.length)return {blocked:true,results:errors};
+ const results=[];
+ for(let i=0;i<inclusiveTargets.length;i++){const t=inclusiveTargets[i];try{
+   if(rows[i].tax_behavior==="unspecified")await stripe("prices/"+encodeURIComponent(t[0]),new URLSearchParams({tax_behavior:"inclusive"}));
+   const after=await read(t[0]);results.push({tier:t[1],currency:t[2],status:validInclusiveTarget(after,t)&&after.tax_behavior==="inclusive"?"verified":"unverified"});
+ }catch{results.push({tier:t[1],currency:t[2],status:"error"});}}
+ return {blocked:false,results};
+});
 export const startAdminNativeStripeTest=createServerFn({method:"POST"}).middleware([requireUser]).validator(z.object({tier:z.enum(["starter","pro","premium"]),currency:z.enum(["GBP","EUR","USD"])})).handler(async({context,data})=>{if(context.user?.role!=="admin")throw Error("Access denied.");if(!sandboxReady())throw Error("Stripe sandbox credentials unavailable.");const [plan]=await dbFor(context).SubscriptionPlan.filter({status:"active",tier_code:data.tier,currency:data.currency},"-updated_date",1,0);if(!plan)throw Error("Plan unavailable.");const price=matchNativePrice(await nativePrices("test",true),plan,"test");if(!price)throw Error("No matching Stripe test price.");const f=new URLSearchParams({mode:"subscription","line_items[0][price]":price.id,"line_items[0][quantity]":"1","adaptive_pricing[enabled]":"false",success_url:site+"/admin-pricing?stripe_test=returned&session_id={CHECKOUT_SESSION_ID}",cancel_url:site+"/admin-pricing?stripe_test=cancelled","metadata[vicehub_admin_test]":"true","subscription_data[metadata][vicehub_admin_test]":"true"});const s=await stripe("checkout/sessions",f,true);if(s.livemode!==false||typeof s.url!=="string"||!s.url.startsWith("https://checkout.stripe.com/"))throw Error("Invalid Stripe test session.");return {url:s.url};});
 
 export const verifyAdminNativeStripeTest=createServerFn({method:"GET"}).middleware([requireUser]).validator(z.object({sessionId:z.string().regex(/^cs_test_[A-Za-z0-9_]+$/).max(300)})).handler(async({context,data})=>{if(context.user?.role!=="admin")throw Error("Access denied.");const session=await stripe("checkout/sessions/"+encodeURIComponent(data.sessionId),undefined,true);if(session.livemode!==false||session.metadata?.vicehub_admin_test!=="true")throw Error("Not an isolated VICEHUB test.");return {paid:session.status==="complete"&&session.payment_status==="paid",status:session.status,paymentStatus:session.payment_status,currency:session.currency,amount:session.amount_total,subscriptionCreated:!!session.subscription};});
