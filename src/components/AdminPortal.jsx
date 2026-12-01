@@ -19,15 +19,15 @@ const groups=[
  ["Médiathèque",[
   ["/admin/video-library","Bibliothèque interne",Film],["/admin-digital-products","Catalogue & packs",Package],["/admin/import","Importer des vidéos",Upload],["/admin/storage","Stockages vidéo",HardDrive],[moduleLink("Video Intelligence"),"Performances vidéo",ChartNoAxesCombined]]],
  ["Commerce",[
-  ["/admin-pricing","Tarifs & abonnements",SlidersHorizontal],["/admin/shop","Boutique",ShoppingBag],[moduleLink("Plans"),"Configuration des offres",Settings]]],
+  ["/admin-pricing","Tarifs & abonnements",SlidersHorizontal],["/admin/shop","Boutique",ShoppingBag],["/admin/shop/operations","Opérations boutique",FileText],[moduleLink("Plans"),"Configuration des offres",Settings]]],
  ["Éditorial & communauté",[
-  ["/admin-newsroom","Actualités",Newspaper],[moduleLink("Sources"),"Sources éditoriales",Globe],[moduleLink("CMS"),"Pages du site",FileText],[moduleLink("Creators"),"Profils créateurs",Users],[moduleLink("Reviews"),"Avis",Star],[moduleLink("Reports"),"Signalements",Flag]]],
+  ["/admin-newsroom","Actualités",Newspaper],[moduleLink("News"),"Rédaction & publications",Newspaper],[moduleLink("Sources"),"Sources éditoriales",Globe],[moduleLink("CMS"),"Pages du site",FileText],[moduleLink("Creators"),"Profils créateurs",Users],[moduleLink("Reviews"),"Avis",Star],[moduleLink("Reports"),"Signalements",Flag]]],
  ["Administration",[
   ["/admin-support","Assistance clients",LifeBuoy],["/admin/operations","Opérations & journal",Settings],[moduleLink("AI agents"),"Agents IA",Bot],["/admin?legacy=1","Console historique",Layers]]]];
 function normalize(v){return String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();}
 export default function AdminPortal({children}){
  const {pathname,searchStr}=useLocation(),{user,logout}=useAuth(),[open,setOpen]=useState(false),[collapsed,setCollapsed]=useState(false),[query,setQuery]=useState(""),[payout,setPayout]=useState(null),[payoutError,setPayoutError]=useState(false);
- const isAdminPath=pathname==="/admin"||pathname.startsWith("/admin/")||pathname.startsWith("/admin-"),allowed=isAdminPath&&user?.role==="admin",params=new URLSearchParams(searchStr||""),legacy=pathname==="/admin"&&params.get("legacy")==="1",active=legacy?(params.get("module")?moduleLink(params.get("module")):"/admin?legacy=1"):pathname.startsWith("/admin/shop/")?"/admin/shop":pathname;
+ const isAdminPath=pathname==="/admin"||pathname.startsWith("/admin/")||pathname.startsWith("/admin-"),allowed=isAdminPath&&user?.role==="admin",params=new URLSearchParams(searchStr||""),legacy=pathname==="/admin"&&params.get("legacy")==="1",active=legacy?(params.get("module")?moduleLink(params.get("module")):"/admin?legacy=1"):pathname==="/admin/shop/operations"?pathname:pathname.startsWith("/admin/shop/")?"/admin/shop":pathname;
  useEffect(()=>{setOpen(false);setQuery("");},[pathname,searchStr]);
  useEffect(()=>{if(!allowed)return;let live=true,busy=false;const load=async()=>{if(busy)return;busy=true;try{const result=await getAdminPayoutAlerts();if(live){setPayout(result);setPayoutError(false);}}catch{if(live)setPayoutError(true);}finally{busy=false;}};load();const timer=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);window.addEventListener("focus",load);return()=>{live=false;clearInterval(timer);window.removeEventListener("focus",load);};},[allowed,user?.id]);
  useEffect(()=>{if(!open)return;const key=e=>{if(e.key==="Escape")setOpen(false);};window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);},[open]);
