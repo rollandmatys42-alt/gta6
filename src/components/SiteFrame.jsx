@@ -32,7 +32,8 @@ function decodeVapidKey(value){
   const padded=value.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((value.length+3)%4);
   const raw=atob(padded);return Uint8Array.from(raw,char=>char.charCodeAt(0));
 }
-export function DispatchIndicator({isAuthenticated}) {
+export function DispatchIndicator({isAuthenticated,settingsOnly=false,onNavigate}) {
+  const locale=useLocale(),{user}=useAuth(),fr=locale==="fr";
   const [unread,setUnread]=useState(0);
   const [permission,setPermission]=useState(typeof Notification==="undefined"?"unsupported":Notification.permission);
   const [pushAvailable,setPushAvailable]=useState(false);
@@ -40,9 +41,9 @@ export function DispatchIndicator({isAuthenticated}) {
   const newestId=useRef(null);
   useEffect(()=>{
     if(!isAuthenticated){setUnread(0);newestId.current=null;return;}
-    let active=true;
+    let active=true,busy=false;setUnread(0);newestId.current=null;
     getPushNotificationConfig().then(config=>{if(active)setPushAvailable(!!config.available);}).catch(()=>{});
-    const load=()=>getMyNotifications().then(rows=>{
+    const load=()=>{if(settingsOnly||busy)return;busy=true;return getMyNotifications().then(rows=>{
       if(!active)return;
       const ordered=[...(rows||[])].sort((a,b)=>new Date(b.created_date||0)-new Date(a.created_date||0));
       setUnread(ordered.filter(n=>!n.read_at).length);
@@ -53,13 +54,13 @@ export function DispatchIndicator({isAuthenticated}) {
         else new Notification(notice.title,{body:notice.body});
       }
       newestId.current=newest?.id || "__none__";
-    }).catch(()=>{});
+    }).catch(()=>{}).finally(()=>{busy=false;});};
     load();
     const timer=window.setInterval(load,30000);
     const onFocus=()=>load();
-    window.addEventListener("focus",onFocus);
-    return()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",onFocus);};
-  },[isAuthenticated]);
+    window.addEventListener("focus",onFocus);window.addEventListener("vicehub:notifications-changed",onFocus);
+    return()=>{active=false;window.clearInterval(timer);window.removeEventListener("focus",onFocus);window.removeEventListener("vicehub:notifications-changed",onFocus);};
+  },[isAuthenticated,user?.id,settingsOnly]);
   if(!isAuthenticated)return null;
   const enable=async()=>{
     try{
@@ -79,7 +80,8 @@ export function DispatchIndicator({isAuthenticated}) {
       setPushMessage("Background push alerts enabled on this device.");
     }catch(error){setPushMessage(error?.message||"Push alerts could not be enabled.");}
   };
-  return <span className="vh-notification-control"><Link to="/notifications" className="vh-notification-dispatch" aria-label={unread?unread+" unread dispatches":"VICEHUB dispatches"} title="VICEHUB dispatches"><span className="vh-notification-mark vh-art-notification" aria-hidden="true"><GtaArt kind="notification" size={48}/></span>{unread>0&&<b className="vh-notification-count">{unread>99?"99+":unread}</b>}</Link>{permission==="default"||(pushAvailable&&permission==="granted")?<button type="button" className="vh-notification-enable" onClick={enable} aria-label="Enable dispatch alerts" title="Enable dispatch alerts">✦</button>:null}{pushMessage&&<span className="vh-pwa-install-message" role="status">{pushMessage}</span>}</span>;
+  if(settingsOnly)return <div className="vh-not-push-setting"><button type="button" onClick={enable} disabled={permission==="denied"||permission==="unsupported"}>{fr?"Activer les alertes sur cet appareil":"Enable alerts on this device"}</button><small>{permission==="denied"?(fr?"Autorisations bloquées dans le navigateur.":"Permission blocked in browser settings."):permission==="unsupported"?(fr?"Alertes navigateur indisponibles.":"Browser alerts unavailable."):permission==="granted"?(fr?"Permission accordée.":"Permission granted."):(fr?"Alertes facultatives.":"Optional alerts.")}</small>{pushMessage&&<small role="status">{pushMessage}</small>}</div>;
+  return <span className="vh-notification-control"><Link to="/notifications" onClick={onNavigate} className="vh-notification-dispatch" aria-label={(fr?"Notifications":"Notifications")+(unread?" ("+unread+(fr?" non lues":" unread")+")":"")} title={fr?"Notifications":"Notifications"}><span className="vh-notification-mark vh-art-notification" aria-hidden="true"><GtaArt kind="notification" size={48}/></span>{unread>0&&<b className="vh-notification-count">{unread>99?"99+":unread}</b>}</Link></span>;
 }
 
 function PwaInstallButton() {
@@ -103,7 +105,7 @@ function PwaInstallButton() {
 
 function HeaderIcon({name,size=17}){const shapes={menu:<><path d="M4 6h16M4 12h16M4 18h16"/></>,close:<path d="m6 6 12 12M18 6 6 18"/>,globe:<><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></>,chevron:<path d="m6 9 6 6 6-6"/>,user:<><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></>,logout:<><path d="M10 17l5-5-5-5M15 12H3M15 3h5v18h-5"/></>,arrow:<path d="M4 12h15m-6-6 6 6-6 6"/>};return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{shapes[name]}</svg>;}
 
-export function UnifiedViceHeader({member=false}){const locale=useLocale(),{isAuthenticated,user,logout}=useAuth(),[open,setOpen]=useState(false);const authenticated=!!(isAuthenticated||user);const close=()=>setOpen(false);const label=key=>translate(locale,key);return <header className="vh-public-header" data-header-version="7">
+export function UnifiedViceHeader({member=false}){const locale=useLocale(),{isAuthenticated,user,logout}=useAuth(),[open,setOpen]=useState(false);const authenticated=!!(isAuthenticated||user);const close=()=>setOpen(false);const label=key=>translate(locale,key);return <header className="vh-public-header" data-header-version="8">
         <style>{`
 .vh-public-header{position:sticky;top:0;z-index:90;width:100%;box-sizing:border-box;background:linear-gradient(110deg,#140d20,#251332 70%,#30143c);border-bottom:1px solid #ffffff20;color:#fff;box-shadow:0 5px 24px #09051133}
 .vh-public-header .vh-header-wrap{display:grid;grid-template-columns:minmax(190px,1fr) auto minmax(190px,1fr);align-items:center;gap:clamp(14px,2vw,32px);width:100%;max-width:1800px;min-height:76px;padding:12px clamp(18px,3vw,48px);margin:auto;box-sizing:border-box}
@@ -140,7 +142,7 @@ export function UnifiedViceHeader({member=false}){const locale=useLocale(),{isAu
               {member?<Link to="/downloads" className="vh-header-link" activeProps={{className:"vh-header-link active"}} onClick={close}>{locale==="fr"?"Téléchargements":"Downloads"}</Link>:<Link to="/pricing" className="vh-header-link" activeProps={{className:"vh-header-link active"}} onClick={close}>{locale==="fr"?"Tarifs":"Pricing"}</Link>}
             </nav>
             <div className="vh-header-actions">
-              <DispatchIndicator isAuthenticated={authenticated}/>
+              <DispatchIndicator isAuthenticated={authenticated} onNavigate={close}/>
               <details className="vh-header-tools"><summary aria-label={locale==="fr"?"Langue et installation":"Language and app installation"}><HeaderIcon name="globe"/><span>{locale.toUpperCase()}</span><HeaderIcon name="chevron" size={13}/></summary><div className="vh-header-tools-panel"><label>{locale==="fr"?"Langue":"Language"}<select className="vh-header-language" aria-label="Language" value={locale} onChange={e=>{setSiteLocale(e.target.value);e.currentTarget.closest("details")?.removeAttribute("open");}}><option value="en">English</option><option value="fr">Français</option><option value="es">Español</option><option value="pt">Português</option><option value="it">Italiano</option><option value="de">Deutsch</option></select></label><PwaInstallButton/></div></details>
               {authenticated?<><Link to={member?"/subscription":"/dashboard"} className="vh-header-cta" onClick={close}><GtaArt kind="profile" size={33}/>{member?(locale==="fr"?"Mon profil":"My profile"):(locale==="fr"?"Mon compte":"My account")}</Link><button type="button" className="vh-header-signout" aria-label={locale==="fr"?"Déconnexion":"Sign out"} title={locale==="fr"?"Déconnexion":"Sign out"} onClick={()=>{close();logout();}}><HeaderIcon name="logout"/><span>{locale==="fr"?"Déconnexion":"Sign out"}</span></button></>:<><Link to="/sign-in" className="vh-header-signin" onClick={close}>{locale==="fr"?"Connexion":"Sign in"}</Link><Link to="/register" className="vh-header-cta" onClick={close}>{locale==="fr"?"Commencer gratuitement":"Join free"}<HeaderIcon name="arrow"/></Link></>}
             </div>
