@@ -167,7 +167,9 @@ export const Route = createFileRoute("/api/stripe/webhook")({
   server: {
     handlers: {
       POST: async ({ request, context }) => {
-        const signingSecret = secrets.get("STRIPE_WEBHOOK_SECRET");
+        // Explicit sandbox destination: separate signing key and no business writes.
+        const sandbox = new URL(request.url).searchParams.get("environment") === "test";
+        const signingSecret = secrets.get(sandbox ? "STRIPE_TEST_WEBHOOK_SECRET" : "STRIPE_WEBHOOK_SECRET");
         if (!signingSecret) return Response.json({ error: "Webhook signing secret is not configured." }, { status: 503 });
         const signature = request.headers.get("stripe-signature") || "";
         const rawBody = await request.text();
@@ -177,6 +179,10 @@ export const Route = createFileRoute("/api/stripe/webhook")({
         let event;
         try { event = JSON.parse(rawBody); }
         catch { return Response.json({ error: "Invalid event JSON." }, { status: 400 }); }
+        if (sandbox) {
+          if (event?.livemode !== false || event?.object !== "event" || typeof event.id !== "string" || typeof event.type !== "string") return Response.json({ error: "Sandbox event required." }, { status: 400 });
+          return Response.json({ received: true, signatureVerified: true, environment: "test", eventType: event.type, productionUpdates: false });
+        }
         if(event.livemode!==true)return Response.json({received:true,ignored:"test_event_no_production_updates"});
         if(!/^(sk|rk)_live_/.test(secrets.get("STRIPE_SECRET_KEY")||""))return Response.json({error:"Live credentials required."},{status:503});
         try {
