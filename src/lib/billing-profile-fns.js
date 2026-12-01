@@ -13,11 +13,6 @@ async function stripe(path,form,key){const secret=secrets.get("STRIPE_SECRET_KEY
 const validCustomer=id=>typeof id==="string"&&/^cus_[A-Za-z0-9]+$/.test(id);
 const formFor=p=>{const f=new URLSearchParams({name:p.company||p.first_name+" "+p.last_name,email:p.email,phone:p.phone,"address[line1]":p.line1,"address[line2]":p.line2,"address[city]":p.city,"address[state]":p.state,"address[postal_code]":p.postal_code,"address[country]":p.country});return f;};
 const linkedCustomer=(row,subs)=>subs.find(s=>validCustomer(s.stripe_customer_id))?.stripe_customer_id||(validCustomer(row?.billing_stripe_customer_id)?row.billing_stripe_customer_id:"");
-export async function prepareSavedBillingCustomer(db,user,subs){
- const row=await ownRow(db,user),existing=linkedCustomer(row,subs);const parsed=profileSchema.safeParse(profile(row,user));if(!parsed.success)return existing;
- let id=existing;if(!id){const c=await stripe("customers",new URLSearchParams({"metadata[vicehub_user_id]":user.id}),"vicehub-billing-customer-v1-"+user.id);id=c.id;if(!validCustomer(id))throw Error("Billing customer unavailable.");await db.User.update(user.id,{billing_stripe_customer_id:id});}
- await stripe("customers/"+encodeURIComponent(id),formFor(parsed.data));return id;
-}
 export const getMyBillingProfile=createServerFn({method:"GET"}).middleware([requireUser]).handler(async({context})=>{const db=dbFor(context),user=context.user,row=await ownRow(db,user);return {profile:profile(row,user),loginEmail:user.email||"",complete:profileSchema.safeParse(profile(row,user)).success};});
 export const saveMyBillingProfile=createServerFn({method:"POST"}).middleware([requireUser]).validator(profileSchema).handler(async({context,data})=>{
  const db=dbFor(context),user=context.user;await db.User.update(user.id,Object.fromEntries(fields.map(k=>["billing_"+k,data[k]])));
