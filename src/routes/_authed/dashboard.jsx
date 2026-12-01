@@ -1,4 +1,5 @@
 import GtaArt from "@/components/GtaArt";
+import {ClipActionButtons,useClipActions} from "@/components/ClipActions";
 import MemberPayoutPanel from "@/components/MemberPayoutPanel";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -32,6 +33,7 @@ const dateLabel = (value, locale) => value ? new Date(value).toLocaleDateString(
 const videoThumbnail = video => video?.thumbnail_url || video?.thumbnailUrl || video?.poster_url || video?.posterUrl || video?.cover_image_url || video?.coverImageUrl || video?.image_url || video?.preview_image_url || video?.previewImageUrl || "https://www.rockstargames.com/VI/_next/static/media/Vice_City_27.0d2e~w_r93hmh.jpg?akim=1&imdensity=1&imwidth=1920";
 
 function MemberTopTen({items,fr,account,onAccountChange}) {
+  const clipControls=useClipActions();
   const t=(en,f)=>fr?f:en;
   const [modal,setModal]=useState(null),dialog=useRef(null),seq=useRef(0);
   const close=()=>{seq.current++;setModal(null);};
@@ -48,8 +50,8 @@ function MemberTopTen({items,fr,account,onAccountChange}) {
     }catch(e){setNotice({id:a.id,error:true,text:e.message||t("Download unavailable.","Téléchargement indisponible.")});}
     finally{try{onAccountChange(await getCreatorAccount());}catch{}downloadLock.current=false;setBusy("");}
   };
-  const downloadAction=a=>{const reason=blocked(a);return <div className="vh-ranked-download-actions">
-    {reason==="plan"?<Link className="vh-ranked-download vh-ranked-upgrade" to="/pricing">{t("Upgrade to download","Augmenter mon abonnement")}</Link>:<button type="button" className="vh-ranked-download" disabled={!!busy||reason==="quota"} onClick={()=>download(a)}><Download size={16}/>{busy===a.id?t("Preparing…","Préparation…"):reason==="quota"?t("Quota reached","Quota atteint"):t("Download","Télécharger")}</button>}
+  const downloadAction=a=>{const reason=blocked(a);return <div className="vh-ranked-download-actions"><ClipActionButtons a={a} t={t} state="unavailable" save={clipControls.save} selected={clipControls.saved.some(x=>x.id===a.id)} busy={!!clipControls.busy}/>{clipControls.notice&&<small role="status">{clipControls.notice}</small>}
+    {reason==="plan"?<a className="vh-ranked-download vh-ranked-upgrade" href="/checkout?tier=pro&promo=GTA62026">{t("Upgrade to download","Augmenter mon abonnement")}</a>:<button type="button" className="vh-ranked-download" disabled={!!busy||reason==="quota"} onClick={()=>download(a)}><Download size={16}/>{busy===a.id?t("Preparing…","Préparation…"):reason==="quota"?t("Quota reached","Quota atteint"):t("Download","Télécharger")}</button>}
     {reason==="quota"&&<Link className="vh-ranked-quota-link" to={account?.tier==="free"?"/pricing":"/subscription"}>{t("View membership","Voir mon abonnement")}</Link>}
     {notice?.id===a.id&&<small className="vh-ranked-download-notice" role={notice.error?"alert":"status"}>{notice.text}</small>}
   </div>;};
