@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/AuthContext";
 import CookieConsent from "@/components/CookieConsent";
 import AcquisitionTracker from "@/components/AcquisitionTracker";
+import RetentionPopup from "@/components/RetentionPopup";
 import {SHARE_IMAGE} from "@/lib/public-seo";
 import { Base44Scripts } from "base44:document";
 import appCss from "@/index.css?url";
@@ -53,6 +54,7 @@ function RootComponent() {
       <AdminWorkspaceBoundary><Outlet /></AdminWorkspaceBoundary>
       <CookieConsent />
       <AcquisitionTracker />
+      <RetentionPopup />
       <Toaster />
     </AuthProvider>
   );
