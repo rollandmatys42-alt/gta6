@@ -1,0 +1,35 @@
+import {useState} from "react";
+import {ArrowUpRight,Film,Users,Wallet,FileText,Newspaper,HardDrive,ShieldCheck,Settings,ChartNoAxesCombined,Package,Upload,LifeBuoy,Search,SlidersHorizontal,Globe,Star,Flag,Bot,ShoppingBag,Layers} from "lucide-react";
+import GtaArt from "@/components/GtaArt";
+const mod=k=>"/admin?legacy=1&module="+encodeURIComponent(k);
+const registry={
+ "/admin-analytics":["Audience & analyses","Mesurez l’acquisition, les téléchargements et les revenus enregistrés. Les périodes et les données de consentement restent celles du module.",ChartNoAxesCombined,"creator",[["Finances",mod("Finance")],["Abonnés",mod("Subscribers")]]],
+ [mod("Subscribers")]:["Abonnés & comptes","Consultez les membres, leurs accès, abonnements et coordonnées. Utilisez les actions existantes pour gérer chaque compte.",Users,"profile",[["Finances",mod("Finance")],["Offres","/admin-pricing"]]],
+ [mod("Finance")]:["Finances & factures","Suivez les encaissements, les factures, les promotions et la configuration de l’émetteur. Les devises restent séparées.",Wallet,"ranking",[["Abonnés",mod("Subscribers")],["Versements","/admin/affiliates"]]],
+ "/admin/affiliates":["Parrainages & versements","Consultez les commissions, les filleuls, les soldes et les demandes de paiement.",Users,"community",[["Finances",mod("Finance")],["Offres","/admin-pricing"]]],
+ "/admin/video-library":["Bibliothèque interne","Parcourez les médias, les statuts de publication, les droits et les sélections éditoriales.",Film,"library",[["Importer","/admin/import"],["Stockage","/admin/storage"],["Catalogue","/admin-digital-products"]]],
+ "/admin-digital-products":["Catalogue & packs","Gérez les produits numériques, leurs fichiers, métadonnées et droits.",Package,"library",[["Bibliothèque","/admin/video-library"],["Boutique","/admin/shop"]]],
+ "/admin/import":["Importer des vidéos","Ajoutez des sources et des fichiers depuis les fournisseurs disponibles, avec les contrôles de droits existants.",Upload,"creator",[["Bibliothèque","/admin/video-library"],["Stockage","/admin/storage"]]],
+ "/admin/storage":["Stockages vidéo","Gérez les sources de stockage, la synchronisation et les fichiers liés.",HardDrive,"library",[["Importer","/admin/import"],["Bibliothèque","/admin/video-library"]]],
+ [mod("Video Intelligence")]:["Performances vidéo","Analysez les contenus et enregistrez les performances des plateformes à partir des données disponibles.",ChartNoAxesCombined,"ranking",[["Analytics","/admin-analytics"],["Bibliothèque","/admin/video-library"]]],
+ "/admin-pricing":["Tarifs & abonnements","Comparez les offres actives et les quotas par devise. Les modifications de prix restent dans le module de configuration.",SlidersHorizontal,"creator",[["Configuration",mod("Plans")],["Parrainage","/admin/affiliates"]]],
+ "/admin/shop":["Boutique","Suivez les produits, les ventes et la préparation commerciale.",ShoppingBag,"creator",[["Catalogue","/admin-digital-products"],["Opérations boutique","/admin/shop/operations"]]],
+ "/admin/shop/operations":["Opérations boutique","Gérez les coupons, les retours, les factures et les opérations de vente.",ShoppingBag,"creator",[["Boutique","/admin/shop"],["Finances",mod("Finance")]]],
+ [mod("Plans")]:["Configuration des offres","Modifiez les plans et quotas via les formulaires et validations déjà en place.",Settings,"creator",[["Voir les offres","/admin-pricing"],["Finances",mod("Finance")]]],
+ "/admin-newsroom":["Actualités","Contrôlez la veille, les sources, les agents et les publications.",Newspaper,"news",[["Rédaction",mod("News")],["Sources",mod("Sources")],["News publiques","/news"]]],
+ [mod("News")]:["Rédaction & publications","Créez, modifiez et publiez les articles à partir des sources vérifiées.",Newspaper,"news",[["Surveillance","/admin-newsroom"],["Sources",mod("Sources")]]],
+ [mod("Sources")]:["Sources éditoriales","Gérez les flux et leurs paramètres de collecte.",Globe,"news",[["Newsroom","/admin-newsroom"],["Rédaction",mod("News")]]],
+ [mod("CMS")]:["Pages du site","Gérez les contenus, traductions et métadonnées des pages.",FileText,"library",[["Site public","/"],["Actualités","/admin-newsroom"]]],
+ [mod("Creators")]:["Profils créateurs","Consultez les profils et leurs statuts de validation.",Users,"profile",[["Abonnés",mod("Subscribers")],["Avis",mod("Reviews")]]],
+ [mod("Reviews")]:["Avis","Consultez et modérez les avis existants.",Star,"community",[["Créateurs",mod("Creators")],["Signalements",mod("Reports")]]],
+ [mod("Reports")]:["Signalements","Traitez les signalements et suivez leur état.",Flag,"notification",[["Assistance","/admin-support"],["Opérations","/admin/operations"]]],
+ "/admin-support":["Assistance clients","Consultez les demandes, filtrez les tickets et répondez aux membres.",LifeBuoy,"profile",[["Abonnés",mod("Subscribers")],["Opérations","/admin/operations"]]],
+ "/admin/operations":["Opérations & journal","Accédez aux réglages, tickets, confidentialité, notifications et journaux d’activité.",Settings,"notification",[["Assistance","/admin-support"],["Agents IA",mod("AI agents")]]],
+ [mod("AI agents")]:["Agents IA","Gérez les configurations, limites et exécutions disponibles. Aucune exécution n’est déclenchée par l’ouverture de ce module.",Bot,"creator",[["Opérations","/admin/operations"],["Newsroom","/admin-newsroom"]]],
+ "/admin?legacy=1":["Console historique","Accédez aux fonctions administratives historiques conservées.",Layers,"library",[["Centre de pilotage","/admin"]]],
+ "/admin/videos":["Gestion vidéo historique","Accédez aux outils vidéo existants. La bibliothèque interne reste le catalogue principal.",Film,"library",[["Bibliothèque","/admin/video-library"],["Importer","/admin/import"]]]
+};
+export default function AdminModuleWorkspace({path,title,children}){
+ const [expanded,setExpanded]=useState(true),item=registry[path]||[title,"Gérez les données et les actions de ce module.",Settings,"profile",[]], [label,description,Icon,art,links]=item;
+ return <div className="vam-workspace" data-module={path}><header className="vam-module-hero"><div className="vam-module-heading"><GtaArt kind={art} size={78}/><div><small>VICEHUB / ADMIN STUDIO</small><h1>{label}</h1><p>{description}</p></div></div><div className="vam-module-actions"><a href="/admin" className="vam-action-secondary">Vue d’ensemble</a>{links.map(([name,href])=><a key={href} href={href} className="vam-action-secondary">{name} <ArrowUpRight size={15}/></a>)}</div></header><div className="vam-module-tools"><span><ShieldCheck size={16}/> Administration privée</span><button type="button" onClick={()=>setExpanded(v=>!v)} aria-expanded={expanded} aria-controls="vam-related-links">{expanded?"Masquer les accès associés":"Afficher les accès associés"}</button></div>{expanded&&links.length>0&&<nav className="vam-related" id="vam-related-links" aria-label="Modules associés">{links.map(([name,href])=><a key={href} href={href}><Icon size={18}/>{name}<ArrowUpRight size={14}/></a>)}</nav>}<div className="vam-content">{children}</div></div>;
+}
