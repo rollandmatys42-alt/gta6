@@ -11,3 +11,5 @@ html body .fh-shell .lc>.lc-section,html body .fh-shell .lc>#home-videos,html bo
 
 /* The original hero used a negative margin to escape a now-removed page gutter. */
 html body .fh-shell .lc>.lc-gta-hero{box-sizing:border-box!important;width:100%!important;max-width:none!important;margin-inline:0!important;left:auto!important;right:auto!important;overflow:hidden!important}
+
+html body .platform-shell.fh-shell.vh-home-v3>.platform-main .lc>.lc-gta-hero{box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin-inline:0!important;left:auto!important;right:auto!important;overflow:hidden!important}
