@@ -1,3 +1,4 @@
+import {ALLOWED_BILLING_COUNTRIES,requireAllowedBillingCountry} from "@/lib/allowed-billing-markets";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { secrets } from "base44:runtime";
@@ -949,6 +950,7 @@ export const createShopCheckoutSession = createServerFn({method:"POST"}).middlew
  .validator(z.object({items:z.array(z.object({productId:z.string().min(1),quantity:z.number().int().min(1).max(10),size:z.string().max(40).optional(),color:z.string().max(40).optional()})).min(1).max(20),couponCode:z.string().max(32).optional()}))
  .handler(async({data,context})=>{
   const user=context.user,db=context.getBase44().asServiceRole.entities;
+  const billingUser=await db.User.get(user.id);requireAllowedBillingCountry(billingUser?.billing_country||billingUser?.country_code);
   if(!secrets.get("STRIPE_SECRET_KEY"))throw Object.assign(new Error("Online checkout is not active yet. The administrator must connect Stripe before orders can be paid."),{status:503,code:"SHOP_PAYMENTS_NOT_CONFIGURED"});
   if(!secrets.get("STRIPE_WEBHOOK_SECRET"))throw Object.assign(new Error("The signed Stripe webhook is not configured. Checkout remains disabled until payment events can be verified."),{status:503,code:"SHOP_WEBHOOK_NOT_CONFIGURED"});
   if(secrets.get("STRIPE_TAX_ENABLED")!=="true")throw Object.assign(new Error("Stripe Tax is not configured. The administrator must complete tax registration and Stripe Tax settings before checkout can be enabled."),{status:503,code:"SHOP_TAX_NOT_CONFIGURED"});
@@ -990,7 +992,7 @@ export const createShopCheckoutSession = createServerFn({method:"POST"}).middlew
    }
    form.set("billing_address_collection","required");form.set("phone_number_collection[enabled]","true");form.set("automatic_tax[enabled]","true");
    if(cart.some(x=>x.product.product_type==="physical")){
-    ["GB","US","CA","FR","DE","ES","IT","PT","BE","LU","NL","IE"].forEach((country,i)=>form.set("shipping_address_collection[allowed_countries]["+i+"]",country));
+    ALLOWED_BILLING_COUNTRIES.forEach((country,i)=>form.set("shipping_address_collection[allowed_countries]["+i+"]",country));
    }
    let index=0;
    for(const {line,product} of cart){
@@ -1485,6 +1487,7 @@ export const createStripeCheckoutSession = createServerFn({method:"POST"}).middl
   .handler(async({data,context})=>{
     const db=context.getBase44().asServiceRole.entities;
     const user=context.user;
+    const billingUser=await db.User.get(user.id);requireAllowedBillingCountry(billingUser?.billing_country||billingUser?.country_code);
     const plans=await db.SubscriptionPlan.filter({tier_code:"pro",currency:data.currency,status:"active"},"-created_date",1,0);
     const plan=plans[0];
     if(!plan||Number(plan.monthly_price_cents||0)<=0||Number(plan.monthly_download_limit||0)<1)throw Object.assign(new Error("This membership is not yet open for sale. The administrator must configure a positive monthly price and download allowance first."),{status:409,code:"PLAN_NOT_CONFIGURED"});
