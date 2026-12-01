@@ -194,6 +194,12 @@ export default function SiteFrame({ children, eyebrow = "VICEHUB / SHORT-FORM CL
           <div><h4>Legal</h4><Link to="/terms">{translate(locale, "footer.terms")}</Link><Link to="/privacy">{translate(locale, "footer.privacy")}</Link><Link to="/copyright">{translate(locale, "footer.copyright")}</Link><Link to="/cookies">Cookies</Link><Link to="/refunds">Refunds</Link><Link to="/contact">Contact</Link></div>
         </div>
         <div className="fh-footer-bottom"><span>{translate(locale, "footer.independent")}</span><small>{translate(locale, "footer.disclaimer")}</small></div>
+        <div style={{borderTop:"1px solid rgba(255,255,255,.12)",padding:"16px 20px",textAlign:"center",fontSize:12,lineHeight:1.7,color:"inherit",overflowWrap:"anywhere"}}>
+          <strong>© 2026 VICEHUB · DROPEAT LTD</strong><br/>
+          {locale==="fr"?"Société immatriculée en Angleterre et au Pays de Galles · N° 17557731":"Registered in England and Wales · Company No. 17557731"}<br/>
+          {locale==="fr"?"Siège social : ":"Registered office: "}71–75 Shelton Street, Covent Garden, London, WC2H 9JQ, United Kingdom<br/>
+          <a href="mailto:contact@dropeat.co.uk" style={{color:"inherit",textDecoration:"underline"}}>contact@dropeat.co.uk</a>{" · "}<Link to="/legal-notice" style={{color:"inherit",textDecoration:"underline"}}>{locale==="fr"?"Mentions légales":"Legal notice"}</Link>
+        </div>
       </footer>
     </>}
   </div>;
