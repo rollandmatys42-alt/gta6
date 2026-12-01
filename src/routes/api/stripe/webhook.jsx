@@ -49,6 +49,8 @@ async function saveInvoiceLedger(db, invoice, status, eventId) {
   const linePeriod = invoice.lines?.data?.[0]?.period || {};
   const taxRows = invoice.total_taxes || invoice.total_tax_amounts || [];
   const taxCents = taxRows.reduce((sum, row) => sum + Number(row.amount || 0), 0);
+  const existing = (await db.PaymentLedgerEntry.filter({ stripe_invoice_id: invoiceId }, "-created_date", 1, 0))[0];
+  if (existing && status === "failed" && ["paid","refunded","disputed"].includes(existing.status)) return existing;
   const payload = {
     stripe_invoice_id: invoiceId,
     stripe_customer_id: customerId,
@@ -59,8 +61,8 @@ async function saveInvoiceLedger(db, invoice, status, eventId) {
     amount_paid_cents: Number(invoice.amount_paid || 0),
     amount_due_cents: Number(invoice.amount_due || 0),
     tax_cents: taxCents,
-    refund_amount_cents: 0,
-    status,
+    refund_amount_cents: Number(existing?.refund_amount_cents || 0),
+    status: ["refunded","disputed"].includes(existing?.status) ? existing.status : status,
     billing_reason: invoice.billing_reason || "",
     ...(linePeriod.start ? { period_start: new Date(linePeriod.start * 1000).toISOString() } : {}),
     ...(linePeriod.end ? { period_end: new Date(linePeriod.end * 1000).toISOString() } : {}),
@@ -69,8 +71,7 @@ async function saveInvoiceLedger(db, invoice, status, eventId) {
     ...(invoice.hosted_invoice_url ? { hosted_invoice_url: invoice.hosted_invoice_url } : {}),
     source_event_id: eventId,
   };
-  const existing = await db.PaymentLedgerEntry.filter({ stripe_invoice_id: invoiceId }, "-created_date", 1, 0);
-  if (existing[0]) return db.PaymentLedgerEntry.update(existing[0].id, payload);
+  if (existing) return db.PaymentLedgerEntry.update(existing.id, payload);
   return db.PaymentLedgerEntry.create(payload);
 }
 async function saveStripeSubscription(db, stripeSub, fallback = {}) {
@@ -83,7 +84,11 @@ async function saveStripeSubscription(db, stripeSub, fallback = {}) {
   const item = stripeSub.items?.data?.[0];
   const customerId = typeof stripeSub.customer === "string" ? stripeSub.customer : stripeSub.customer?.id;
   const currency = (item?.price?.currency || fallback.currency || "usd").toUpperCase();
-  const startedAt = stripeSub.current_period_start ? new Date(stripeSub.current_period_start * 1000).toISOString() : new Date().toISOString();
+  const sameSubscription = existing?.stripe_subscription_id === stripeSub.id;
+  if (!sameSubscription && existing?.stripe_subscription_id && (!["active","trialing"].includes(status) || ["active","trialing","past_due"].includes(existing.status))) return false;
+  const firstStart = stripeSub.start_date || stripeSub.created || item?.current_period_start || stripeSub.current_period_start;
+  if (!firstStart && !(sameSubscription && existing?.started_at)) throw Error("Subscription start timestamp missing.");
+  const startedAt = sameSubscription && existing?.started_at ? existing.started_at : new Date(firstStart * 1000).toISOString();
   const resetStreak = !!existing && existing.stripe_subscription_id !== stripeSub.id;
   const payload = {
     user_id: userId, tier_code: tierCode, status, currency, started_at: startedAt,
@@ -190,11 +195,12 @@ export const Route = createFileRoute("/api/stripe/webhook")({
           const seen = await db.StripeWebhookEvent.filter({ event_id: event.id }, "-created_date", 1, 0);
           if (seen.length) return Response.json({ received: true, duplicate: true });
           const object = event.data?.object || {};
-          if (["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type) && object.mode === "subscription" && object.subscription) {
+          if (["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type) && object.mode === "subscription" && object.subscription && object.payment_status === "paid" && object.metadata?.user_id) {
             const subscriptionId = typeof object.subscription === "string" ? object.subscription : object.subscription.id;
             const stripeSub = await stripeGet("subscriptions/" + encodeURIComponent(subscriptionId));
             const latestInvoiceRef = stripeSub.latest_invoice;
             const referralInvoiceId = typeof latestInvoiceRef === "string" ? latestInvoiceRef : latestInvoiceRef?.id || "";
+            if (stripeSub.metadata?.user_id !== object.metadata?.user_id || !["starter","pro","premium"].includes(stripeSub.metadata?.tier_code)) throw Error("Membership ownership mismatch.");
             await saveStripeSubscription(db, stripeSub, {
               user_id: object.metadata?.user_id || object.client_reference_id,
               tier_code: object.metadata?.tier_code,
@@ -204,6 +210,10 @@ export const Route = createFileRoute("/api/stripe/webhook")({
             });
             const referrerUserId = String(object.metadata?.referrer_user_id || stripeSub.metadata?.referrer_user_id || "");
             const referredUserId = String(object.metadata?.user_id || object.client_reference_id || "");
+            if (referralInvoiceId && object.payment_status === "paid") {
+              const firstInvoice = await stripeGet("invoices/" + encodeURIComponent(referralInvoiceId));
+              if(firstInvoice.status==="paid") await saveInvoiceLedger(db, firstInvoice, "paid", event.id);
+            }
             if (stripeSub.metadata?.programme_version === PARTNER_VERSION && referralInvoiceId && object.payment_status === "paid") {
               const invoice = await stripeGet("invoices/" + encodeURIComponent(referralInvoiceId));
               await recordPartnerInvoice(db,invoice,stripeSub);
@@ -260,17 +270,21 @@ export const Route = createFileRoute("/api/stripe/webhook")({
             const rows = await db.ShopOrder.filter({ stripe_session_id: object.id, status: "pending_payment" }, "-created_date", 1, 0);
             if (rows[0]) await db.ShopOrder.update(rows[0].id, { status: "payment_failed" });
           } else if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
-            await saveStripeSubscription(db, object);
+            const current = await stripeGet("subscriptions/" + encodeURIComponent(object.id));
+            await saveStripeSubscription(db, current);
             if(event.type==="customer.subscription.deleted"){const attrs=await db.PartnerAttribution.filter({stripe_subscription_id:object.id,status:"active"},"-created_date",10,0);for(const a of attrs)await db.PartnerAttribution.update(a.id,{status:"ended"});}
           } else if (event.type === "invoice.payment_failed" || event.type === "invoice.paid") {
             let subscriptionId = object.subscription || object.parent?.subscription_details?.subscription;
-            if (typeof subscriptionId === "object") subscriptionId = subscriptionId.id;
+            if (subscriptionId && typeof subscriptionId === "object") subscriptionId = subscriptionId.id;
             if (subscriptionId) {
               const stripeSub = await stripeGet("subscriptions/" + encodeURIComponent(subscriptionId));
-              await saveStripeSubscription(db, stripeSub);
-              await saveInvoiceLedger(db, object, event.type === "invoice.paid" ? "paid" : "failed", event.id);
-              if (event.type === "invoice.paid") await recordPartnerInvoice(db, object, stripeSub);
-            } else await saveInvoiceLedger(db, object, event.type === "invoice.paid" ? "paid" : "failed", event.id);
+              if (stripeSub.metadata?.user_id && ["starter","pro","premium"].includes(stripeSub.metadata?.tier_code)) {
+                await saveStripeSubscription(db, stripeSub);
+                const currentInvoice = await stripeGet("invoices/" + encodeURIComponent(object.id));
+                await saveInvoiceLedger(db, currentInvoice, currentInvoice.status === "paid" ? "paid" : "failed", event.id);
+                if (currentInvoice.status === "paid") await recordPartnerInvoice(db, currentInvoice, stripeSub);
+              }
+            }
           } else if (event.type === "charge.refunded") {
             const paymentIntentId = typeof object.payment_intent === "string" ? object.payment_intent : object.payment_intent?.id || "";
             const shopOrders = paymentIntentId ? await db.ShopOrder.filter({ stripe_payment_intent_id: paymentIntentId }, "-created_date", 1, 0) : [];
