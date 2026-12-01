@@ -8,3 +8,6 @@ html body .platform-main>div:not(.eyebrow):not(.lc):not(.sd):not(.sc):not(.ed):n
 html body .vc-main:has(.vh-member-full-hero){padding:0!important}html body .vc-main .vh-creator-dashboard{padding-inline:0!important}html body .vc-main .vh-creator-dashboard>:is(.vh-member-full-hero,.vh-member-ranked,.vh-member-news,.vh-ps,.vh-referral-hero){width:100%!important;max-width:none!important;margin-inline:0!important}
 html body .fh-shell .lc>.lc-section,html body .fh-shell .lc>#home-videos,html body .fh-shell .lc>#home-videos>.lc-section{max-width:none!important;width:100%!important;margin-inline:0!important;box-sizing:border-box}
 @media(max-width:700px){html body .ed>.ed-mast{min-height:190px}html body .ed>.ed-nav{overflow-x:auto}html body .ed>.ed-lead-grid{grid-template-columns:minmax(0,1fr)!important}html body .ed>.ed-grid{grid-template-columns:minmax(0,1fr)!important}html body .ed>.ed-mast h1{font-size:clamp(32px,9vw,52px)!important}}
+
+/* The original hero used a negative margin to escape a now-removed page gutter. */
+html body .fh-shell .lc>.lc-gta-hero{box-sizing:border-box!important;width:100%!important;max-width:none!important;margin-inline:0!important;left:auto!important;right:auto!important;overflow:hidden!important}
