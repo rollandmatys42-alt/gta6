@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { secrets } from "base44:runtime";
-import { priceForMonth } from "@/lib/loyalty";
+import { recordPartnerInvoice, PARTNER_VERSION } from "@/lib/creator-partner-fns";
 
 const encoder = new TextEncoder();
 const hex = bytes => Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
@@ -39,36 +39,6 @@ async function stripeRequest(path, method = "GET", form = null) {
   return body;
 }
 const stripeGet = path => stripeRequest(path);
-async function applyLoyaltyRenewal(db, stripeSub) {
-  const rows = await db.UserSubscription.filter({ stripe_subscription_id: stripeSub.id }, "-created_date", 1, 0);
-  const local = rows[0];
-  if (!local || local.voluntary_cancelled || stripeSub.cancel_at_period_end || stripeSub.status !== "active") return;
-  const plans = await db.SubscriptionPlan.filter({ tier_code: local.tier_code, currency: local.currency, status: "active" }, "-created_date", 1, 0);
-  const plan = plans[0];
-  if (!plan) return;
-  // Paid months are counted from the ledger (idempotent per invoice); a new subscription after a cancellation starts again at 0.
-  const paid = await db.PaymentLedgerEntry.filter({ stripe_subscription_id: stripeSub.id, status: "paid" }, "-created_date", 500, 0);
-  const streakMonths = paid.filter(r => Number(r.amount_paid_cents || 0) > 0).length;
-  const discount = 0;
-  const nextPrice = priceForMonth(plan, streakMonths + 1);
-  if (nextPrice <= 0) return;
-  const item = stripeSub.items?.data?.[0];
-  if (item?.id && item?.price?.product && Number(item.price.unit_amount) !== nextPrice) {
-    // Stripe subscription item updates require a Price ID, not inline price_data.
-    const productId = typeof item.price.product === "string" ? item.price.product : item.price.product.id;
-    const priceForm = new URLSearchParams();
-    priceForm.set("currency", String(local.currency || "USD").toLowerCase());
-    priceForm.set("product", productId);
-    priceForm.set("unit_amount", String(nextPrice));
-    priceForm.set("recurring[interval]", item.price.recurring?.interval || "month");
-    const nextStripePrice = await stripeRequest("prices", "POST", priceForm);
-    const updateForm = new URLSearchParams();
-    updateForm.set("price", nextStripePrice.id);
-    updateForm.set("proration_behavior", "none");
-    await stripeRequest("subscription_items/" + encodeURIComponent(item.id), "POST", updateForm);
-  }
-  await db.UserSubscription.update(local.id, { streak_months: streakMonths, loyalty_discount_percent: discount, current_monthly_price_cents: nextPrice });
-}
 async function saveInvoiceLedger(db, invoice, status, eventId) {
   const invoiceId = invoice.id;
   if (!invoiceId) return;
@@ -207,6 +177,8 @@ export const Route = createFileRoute("/api/stripe/webhook")({
         let event;
         try { event = JSON.parse(rawBody); }
         catch { return Response.json({ error: "Invalid event JSON." }, { status: 400 }); }
+        if(event.livemode!==true)return Response.json({received:true,ignored:"test_event_no_production_updates"});
+        if(!/^(sk|rk)_live_/.test(secrets.get("STRIPE_SECRET_KEY")||""))return Response.json({error:"Live credentials required."},{status:503});
         try {
           const db = context.getBase44().asServiceRole.entities;
           const seen = await db.StripeWebhookEvent.filter({ event_id: event.id }, "-created_date", 1, 0);
@@ -226,7 +198,10 @@ export const Route = createFileRoute("/api/stripe/webhook")({
             });
             const referrerUserId = String(object.metadata?.referrer_user_id || stripeSub.metadata?.referrer_user_id || "");
             const referredUserId = String(object.metadata?.user_id || object.client_reference_id || "");
-            if (referrerUserId && referredUserId && referrerUserId !== referredUserId && object.payment_status === "paid") {
+            if (stripeSub.metadata?.programme_version === PARTNER_VERSION && referralInvoiceId && object.payment_status === "paid") {
+              const invoice = await stripeGet("invoices/" + encodeURIComponent(referralInvoiceId));
+              await recordPartnerInvoice(db,invoice,stripeSub);
+            } else if (stripeSub.metadata?.programme_version !== PARTNER_VERSION && referrerUserId && referredUserId && referrerUserId !== referredUserId && object.payment_status === "paid") {
               const existingReferral = await db.ReferralCredit.filter({ referred_user_id: referredUserId }, "-created_date", 1, 0);
               if (!existingReferral.length) {
                 const grossCents = Number(object.amount_total || 0);
@@ -280,6 +255,7 @@ export const Route = createFileRoute("/api/stripe/webhook")({
             if (rows[0]) await db.ShopOrder.update(rows[0].id, { status: "payment_failed" });
           } else if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
             await saveStripeSubscription(db, object);
+            if(event.type==="customer.subscription.deleted"){const attrs=await db.PartnerAttribution.filter({stripe_subscription_id:object.id,status:"active"},"-created_date",10,0);for(const a of attrs)await db.PartnerAttribution.update(a.id,{status:"ended"});}
           } else if (event.type === "invoice.payment_failed" || event.type === "invoice.paid") {
             let subscriptionId = object.subscription || object.parent?.subscription_details?.subscription;
             if (typeof subscriptionId === "object") subscriptionId = subscriptionId.id;
@@ -287,7 +263,7 @@ export const Route = createFileRoute("/api/stripe/webhook")({
               const stripeSub = await stripeGet("subscriptions/" + encodeURIComponent(subscriptionId));
               await saveStripeSubscription(db, stripeSub);
               await saveInvoiceLedger(db, object, event.type === "invoice.paid" ? "paid" : "failed", event.id);
-              if (event.type === "invoice.paid") await applyLoyaltyRenewal(db, stripeSub);
+              if (event.type === "invoice.paid") await recordPartnerInvoice(db, object, stripeSub);
             } else await saveInvoiceLedger(db, object, event.type === "invoice.paid" ? "paid" : "failed", event.id);
           } else if (event.type === "charge.refunded") {
             const paymentIntentId = typeof object.payment_intent === "string" ? object.payment_intent : object.payment_intent?.id || "";
