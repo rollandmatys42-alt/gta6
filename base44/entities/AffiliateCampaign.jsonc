@@ -1,0 +1,71 @@
+{
+  "name": "AffiliateCampaign",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 80
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "direct",
+        "search",
+        "tiktok",
+        "instagram",
+        "youtube",
+        "facebook",
+        "reddit",
+        "discord",
+        "x",
+        "email",
+        "other"
+      ]
+    },
+    "destination": {
+      "type": "string",
+      "enum": [
+        "/",
+        "/pricing",
+        "/library",
+        "/news"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "archived"
+      ],
+      "default": "active"
+    }
+  },
+  "required": [
+    "user_id",
+    "name",
+    "channel",
+    "destination",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "name": "AffiliateCreative",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "media_type": {
+      "type": "string",
+      "enum": [
+        "image",
+        "video"
+      ]
+    },
+    "media_url": {
+      "type": "string",
+      "maxLength": 2048
+    },
+    "language": {
+      "type": "string",
+      "enum": [
+        "all",
+        "en",
+        "fr",
+        "de",
+        "es",
+        "it",
+        "pt",
+        "nl",
+        "ja"
+      ]
+    },
+    "format": {
+      "type": "string",
+      "enum": [
+        "square",
+        "story",
+        "landscape",
+        "other"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "published",
+        "archived"
+      ],
+      "default": "draft"
+    }
+  },
+  "required": [
+    "title",
+    "media_type",
+    "media_url",
+    "language",
+    "format",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": false,
+    "update": false,
+    "delete": false
+  }
+}

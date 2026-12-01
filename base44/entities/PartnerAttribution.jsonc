@@ -1,0 +1,76 @@
+{
+  "name": "PartnerAttribution",
+  "type": "object",
+  "properties": {
+    "referred_user_id": {
+      "type": "string"
+    },
+    "referrer_user_id": {
+      "type": "string"
+    },
+    "stripe_subscription_id": {
+      "type": "string"
+    },
+    "first_invoice_id": {
+      "type": "string"
+    },
+    "first_paid_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "ends_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "initial_tier": {
+      "type": "string"
+    },
+    "programme_version": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "ended",
+        "blocked"
+      ],
+      "default": "active"
+    },
+    "campaign_id": {
+      "type": "string",
+      "maxLength": 128
+    }
+  },
+  "required": [
+    "referred_user_id",
+    "referrer_user_id",
+    "stripe_subscription_id",
+    "first_invoice_id",
+    "first_paid_at",
+    "ends_at",
+    "programme_version"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

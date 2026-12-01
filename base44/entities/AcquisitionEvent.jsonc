@@ -1,0 +1,75 @@
+{
+  "name": "AcquisitionEvent",
+  "type": "object",
+  "properties": {
+    "session_key": {
+      "type": "string",
+      "maxLength": 64
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "visit",
+        "preview",
+        "register_view",
+        "checkout_view",
+        "checkout_attempt",
+        "referral_visit"
+      ]
+    },
+    "channel": {
+      "type": "string",
+      "enum": [
+        "direct",
+        "search",
+        "tiktok",
+        "instagram",
+        "youtube",
+        "facebook",
+        "reddit",
+        "discord",
+        "x",
+        "email",
+        "referral",
+        "other"
+      ]
+    },
+    "referral_code": {
+      "type": "string",
+      "maxLength": 12
+    },
+    "consent_version": {
+      "type": "integer",
+      "default": 2
+    },
+    "day": {
+      "type": "string",
+      "maxLength": 10
+    },
+    "campaign_id": {
+      "type": "string",
+      "maxLength": 128
+    }
+  },
+  "required": [
+    "session_key",
+    "kind",
+    "channel",
+    "consent_version",
+    "day"
+  ],
+  "rls": {
+    "create": false,
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": false,
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
