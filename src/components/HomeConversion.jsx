@@ -1,5 +1,5 @@
 import {useState,useRef,useEffect} from "react";
-import {ArrowRight,Play,Download,Copy,Check,Film,FileText,ShieldCheck,Search,Clock3,Bookmark,Globe,RefreshCw} from "lucide-react";
+import {ArrowRight,Play,Download,Copy,Check,Film,FileText,ShieldCheck,Search,Clock3,Bookmark,Globe,RefreshCw,Smartphone} from "lucide-react";
 import ProtectedPreview from "@/components/ProtectedPreview";
 import {getPublicCatalogPreview} from "@/lib/catalog-fns";
 import {publicBetaCard} from "@/lib/public-library-demo";
