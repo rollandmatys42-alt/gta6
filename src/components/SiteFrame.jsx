@@ -136,7 +136,7 @@ export default function SiteFrame({ children, eyebrow = "VICEHUB / SHORT-FORM CL
         <main className="platform-main vh-workspace-page"><div className="eyebrow">{eyebrow}</div>{children}</main>
       </div>
     </> : <>
-      <header className="vh-public-header" data-header-version="5">
+      <header className="vh-public-header" data-header-version="6">
         <style>{`
 .vh-public-header{position:sticky;top:0;z-index:90;width:100%;box-sizing:border-box;background:linear-gradient(110deg,#140d20,#251332 70%,#30143c);border-bottom:1px solid #ffffff20;color:#fff;box-shadow:0 5px 24px #09051133}
 .vh-public-header .vh-header-wrap{display:grid;grid-template-columns:minmax(190px,1fr) auto minmax(190px,1fr);align-items:center;gap:clamp(14px,2vw,32px);width:100%;max-width:1800px;min-height:76px;padding:12px clamp(18px,3vw,48px);margin:auto;box-sizing:border-box}
@@ -168,7 +168,7 @@ export default function SiteFrame({ children, eyebrow = "VICEHUB / SHORT-FORM CL
           <button type="button" className="vh-header-toggle" aria-label={locale==="fr"?"Menu de navigation":"Navigation menu"} aria-expanded={open} aria-controls="vh-public-navigation" onClick={()=>setOpen(v=>!v)}>{open?<HeaderIcon name="close"/>:<HeaderIcon name="menu"/>}</button>
           <div id="vh-public-navigation" className={"vh-header-menu"+(open?" is-open":"")} onKeyDown={e=>{if(e.key==="Escape"){close();e.currentTarget.querySelector("details")?.removeAttribute("open");}}}>
             <nav className="vh-header-links" aria-label={locale==="fr"?"Navigation principale":"Main navigation"}>
-              {links.map(([href,key])=><Link key={href} to={href} className="vh-header-link" activeProps={{className:"vh-header-link active"}} activeOptions={{exact:href==="/"}} onClick={close}>{label(key)}</Link>)}
+              {links.map(([href,key])=><Link key={href} to={href} className="vh-header-link" activeProps={{className:"vh-header-link active"}} activeOptions={{exact:href==="/"}} onClick={close}>{href==="/news"?<><GtaArt kind="news" size={28}/>{locale==="fr"?"Actualités":"News"}</>:label(key)}</Link>)}
               <Link to="/library" className="vh-header-link" activeProps={{className:"vh-header-link active"}} onClick={close}><GtaArt kind="library" size={32}/>{locale==="fr"?"Vidéos":"Videos"}</Link>
               <Link to="/subscription" className="vh-header-link" activeProps={{className:"vh-header-link active"}} onClick={close}>{locale==="fr"?"Tarifs":"Pricing"}</Link>
             </nav>
