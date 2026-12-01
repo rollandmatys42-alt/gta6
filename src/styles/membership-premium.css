@@ -82,3 +82,25 @@ html body .vh-membership-stage .vh-ms-panel{border-radius:18px!important;backgro
 html body .vh-membership-stage .vh-ms-action:not(:disabled):not(.secondary){background:linear-gradient(105deg,#ffc16f,#ff50ad)!important;color:#1b0925!important;box-shadow:0 10px 25px #ff4fa744!important}
 html body .vh-membership-stage .vh-ms-action:disabled{opacity:.58!important}
 @media(max-width:760px){html body .vh-membership-stage{padding:26px 14px!important} .vh-membership-stage .vh-ms-steps{gap:9px;padding:10px}.vh-membership-stage .vh-ms-steps span{font-size:10px}.vh-membership-stage .vh-ms-steps>svg{display:none}.vh-membership-stage .vh-ms-steps span svg{width:15px;height:15px}.vh-membership-stage .vh-ms-billing-head{flex-wrap:wrap}.vh-membership-stage .vh-ms-billing-foot>span{min-width:0;flex-basis:100%}}
+
+/* V4: branded creator pass, panoramic imagery, compact cinematic membership experience. */
+html body .vh-membership-stage.vh-ms-v4{background-color:#150820!important;background-image:linear-gradient(180deg,#12071a32 0%,#190b2b9c 30%,#13091fee 100%),linear-gradient(90deg,#120819d9 0%,#250d364a 65%,#16092062 100%),url("https://media.base44.com/images/public/6b02e11e6786e710c26cc578/0e5c70633452353a9e2d3747fb1c7651_vice-city-15.jpg")!important;background-position:center top!important;background-size:cover!important;padding:clamp(32px,4vw,58px) clamp(18px,5vw,78px)!important}
+html body .vh-ms-v4 .vh-ms-wrap{max-width:1230px!important;gap:18px!important}
+html body .vh-ms-v4 .vh-ms-head{padding:12px 0 5px}
+html body .vh-ms-v4 .vh-ms-head h1{font-family:system-ui,sans-serif!important;font-style:italic!important;font-weight:900!important;font-size:clamp(34px,4.4vw,62px)!important;line-height:1.07!important;letter-spacing:-.05em!important;text-transform:none!important}
+html body .vh-ms-v4 .vh-ms-head h1 em{background-image:linear-gradient(95deg,#ff3d9a,#ff8bb9 46%,#ffc36d)!important;background-clip:text!important;-webkit-background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important}
+html body .vh-ms-v4 .vh-ms-grid{grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:20px}
+html body .vh-ms-v4 .vh-ms-panel{border-radius:19px!important;background:linear-gradient(145deg,#34143ec7,#1b0b30e9 72%,#3d1444e0)!important;border:1px solid #ed9dd477!important;box-shadow:0 18px 40px #08020f88,inset 0 1px #ffd3f322!important;backdrop-filter:blur(14px);padding:clamp(18px,2vw,28px)!important;gap:13px!important}
+html body .vh-ms-v4 .vh-ms-panel h2{font:850 clamp(19px,2vw,25px)/1.2 system-ui,sans-serif!important;text-transform:none!important;letter-spacing:-.025em!important;gap:12px}
+.vh-ms-v4 .vh-ms-emblem{width:52px;height:52px;display:grid;place-items:center;flex:none;border-radius:13px;background:linear-gradient(135deg,#ff73bb29,#ffbf6416);border:1px solid #ff99ce44}
+.vh-ms-v4 .vh-ms-product{display:flex;align-items:center;gap:14px;padding:15px;border:1px solid #fcb8dd48;border-radius:13px;background:radial-gradient(ellipse at 90% 0%,#dd438443,transparent 70%),linear-gradient(110deg,#170c2ae8,#4c2055a6)}
+.vh-ms-v4 .vh-ms-product>div{min-width:0;display:grid;gap:5px}.vh-ms-v4 .vh-ms-product small{font-size:10px;letter-spacing:.12em;color:#ffb4d8;font-weight:800}.vh-ms-v4 .vh-ms-product h3{font:850 23px/1.1 system-ui,sans-serif!important;color:#fff}
+html body .vh-ms-v4 .vh-ms-price{padding:1px 0 8px;font:900 clamp(34px,4vw,51px)/1.1 system-ui,sans-serif!important;color:#ffc787!important;letter-spacing:-.045em}
+.vh-ms-v4 .vh-ms-row>svg{width:31px;height:31px;padding:6px;border:1px solid #ffacd939;border-radius:8px;background:#f286ca16;color:#ffb4db}
+.vh-ms-v4 .vh-ms-row{align-items:center;font-size:14px}.vh-ms-v4 .vh-ms-note{font-size:12px;align-items:flex-start}
+.vh-ms-v4 .vh-ms-field>span,.vh-ms-v4 .vh-ms-consent{font-weight:650}.vh-ms-v4 .vh-ms-field input,.vh-ms-v4 .vh-ms-field select{min-height:45px}
+html body .vh-ms-v4 .vh-ms-action:not(:disabled):not(.secondary){background:linear-gradient(100deg,#ffbb4e,#ff7b9f 58%,#ff3ba2)!important;border-color:#ffb8d4!important;box-shadow:0 8px 30px #f83ba758!important;min-height:55px}
+.vh-ms-v4 .vh-ms-trust{background:linear-gradient(100deg,#2c103cde,#471640a9)!important;border:1px solid #ed9bc35e;justify-content:space-around}
+.vh-ms-v4 .vh-ms-stripe{background:#fff;border-radius:12px;overflow:hidden}
+.vh-ms-confirmation .vh-ms-success-icon{width:105px;height:105px;background:radial-gradient(circle,#ff579338,#2e103b);box-shadow:0 0 30px #ff4f9b78,0 0 60px #ffc06925}
+@media(max-width:760px){html body .vh-membership-stage.vh-ms-v4{padding:24px 14px!important}html body .vh-ms-v4 .vh-ms-grid{grid-template-columns:1fr}html body .vh-ms-v4 .vh-ms-panel{padding:17px!important}.vh-ms-v4 .vh-ms-product{padding:11px}.vh-ms-v4 .vh-ms-product>img{width:58px!important;height:58px!important}}
