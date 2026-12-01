@@ -8,7 +8,7 @@ import {issueCatalogTicket} from "@/lib/catalog-fns";
 import GtaArt from "@/components/GtaArt";
 import "@/styles/creator-growth.css";
 export const creatorPromoLink="/checkout?tier=pro&promo=GTA62026";
-export function clipActionState(a,account,isAuthenticated){if(!a?.id||a.asset_type==="pack"||a.demoKey||a.is_test_product)return "unavailable";if(!isAuthenticated)return "guest";if(!account)return "checking";if(!account.downloadsRemaining)return "limit";if(account.tier==="free"&&!a.is_free_sample)return "upgrade";return "download";}
+export function clipActionState(a,account,isAuthenticated){if(!a?.id||a.asset_type==="pack"||a.demoKey||a.is_test_product)return "unavailable";if(!isAuthenticated)return "guest";if(!account)return "checking";if(account.tier==="free"&&(!a.is_free_sample||!account.downloadsRemaining))return "upgrade";if(!account.downloadsRemaining)return "limit";return "download";}
 export function useClipActions(){const {user,isAuthenticated,isLoadingAuth}=useAuth(),locale=useLocale(),[account,setAccount]=useState(null),[saved,setSaved]=useState([]),[busy,setBusy]=useState(""),[notice,setNotice]=useState(""),lock=useRef(false);
 useEffect(()=>{let active=true;setSaved([]);setAccount(null);if(isAuthenticated){Promise.allSettled([getCreatorAccount(),getSavedCatalog()]).then(([a,b])=>{if(!active)return;if(a.status==="fulfilled")setAccount(a.value);if(b.status==="fulfilled")setSaved(b.value||[]);})}return()=>{active=false};},[isAuthenticated,user?.id]);
 const login=()=>window.location.assign("/sign-in?returnTo="+encodeURIComponent(location.pathname+location.search));
