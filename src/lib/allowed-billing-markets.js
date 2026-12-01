@@ -1,0 +1,4 @@
+// Commercial billing markets. Separate from tax registrations and sanctions checks.
+export const ALLOWED_BILLING_COUNTRIES = Object.freeze(["US","CA","GB","AU","NZ","JP","AT","BE","BG","HR","CY","CZ","DK","EE","FI","FR","DE","GR","HU","IE","IT","LV","LT","LU","MT","NL","PL","PT","RO","SK","SI","ES","SE","AM","AZ","BD","BT","BN","KH","CN","GE","HK","IN","ID","KZ","KG","LA","MO","MY","MV","MN","NP","KR","PK","PH","SG","LK","TW","TJ","TH","TL","TM","UZ","VN"]);
+export const isAllowedBillingCountry = value => typeof value === "string" && ALLOWED_BILLING_COUNTRIES.includes(value.trim().toUpperCase());
+export function requireAllowedBillingCountry(value) { if (!isAllowedBillingCountry(value)) throw new Error("VICEHUB is not available in this billing country. Please select a supported country."); }
