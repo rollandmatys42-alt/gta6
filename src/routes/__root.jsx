@@ -1,5 +1,7 @@
 import { HeadContent, Outlet, Scripts, createRootRoute } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, lazy, Suspense } from "react";
+import { useLocation } from "@tanstack/react-router";
+import { useAuth } from "@/lib/AuthContext";
 import { DefaultCatchBoundary } from "@/components/DefaultCatchBoundary";
 import { NotFound } from "@/components/NotFound";
 import { Toaster } from "@/components/ui/sonner";
@@ -35,13 +37,15 @@ export const Route = createRootRoute({
   component: RootComponent,
 });
 
+const AdminWorkspace=lazy(()=>import("@/components/AdminPortal"));
+function AdminWorkspaceBoundary({children}){const {user}=useAuth(),{pathname}=useLocation();const adminPath=pathname==="/admin"||pathname.startsWith("/admin/")||pathname.startsWith("/admin-");return adminPath&&user?.role==="admin"?<Suspense fallback={<div style={{padding:24,color:"#fff",background:"#21112f"}} role="status">VICEHUB / Chargement de l’administration…</div>}><AdminWorkspace>{children}</AdminWorkspace></Suspense>:children;}
 function RootComponent() {
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => null);
   }, []);
   return (
     <AuthProvider>
-      <Outlet />
+      <AdminWorkspaceBoundary><Outlet /></AdminWorkspaceBoundary>
       <CookieConsent />
       <Toaster />
     </AuthProvider>
