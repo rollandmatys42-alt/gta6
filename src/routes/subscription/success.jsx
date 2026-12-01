@@ -46,7 +46,7 @@ function SubscriptionSuccessPage() {
     <div className="vh-ms-row"><RefreshCw size={23}/><div><b>{t("Cancel anytime","Résiliation à tout moment")}</b></div></div>
     <a className="vh-ms-action" href="/dashboard"><LayoutDashboard size={20}/>{active?t("Go to dashboard","Accéder au tableau de bord"):t("Check my account","Consulter mon compte")}<ArrowRight size={18}/></a>
     {active&&<a className="vh-ms-action secondary" href="/subscription"><CreditCard size={19}/>{t("Manage billing","Gérer la facturation")}</a>}
-    {!active&&<a className="vh-ms-action secondary" href="/support">{t("Contact support","Contacter l’assistance")}</a>}</section></div>
+    {!active&&<a className="vh-ms-action secondary" href="/contact">{t("Contact support","Contacter l’assistance")}</a>}</section></div>
     {active&&<div className="vh-ms-trust"><span><CheckCircle2 size={22}/>{t("Thank you for joining VICEHUB!","Merci d’avoir rejoint VICEHUB !")}</span><span>{t("Your next clip starts here.","Ton prochain clip commence ici.")}</span></div>}
     <div className="vh-ms-trust"><span><ShieldCheck size={22}/>{t("Payment secured by Stripe","Paiement sécurisé par Stripe")}</span><span><LockKeyhole size={18}/>{t("Encrypted payment","Paiement chiffré")}</span><span><Zap size={18}/>{t("Access after confirmation","Accès après confirmation")}</span><span><RefreshCw size={18}/>{t("Cancel anytime","Résiliation à tout moment")}</span></div>
   </div></section></SiteFrame>;
