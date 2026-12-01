@@ -7,6 +7,7 @@ import { AuthProvider } from "@/lib/AuthContext";
 import CookieConsent from "@/components/CookieConsent";
 import { Base44Scripts } from "base44:document";
 import appCss from "@/index.css?url";
+import popupCss from "@/styles/vicehub-popups-v4.css?url";
 
 export const Route = createRootRoute({
   // Per-page <title>/meta come from each route's head(); this is the shared base.
@@ -21,10 +22,11 @@ export const Route = createRootRoute({
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
       { name: "description", content: "A full-stack Base44 app built with TanStack Start." },
     ],
-    // No icon link: the platform adds the app's logo when serving.
     links: [
+      { rel: "icon", type: "image/svg+xml", sizes: "any", href: "/icons/vicehub-tab-v4.svg" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "stylesheet", href: appCss },
+      { rel: "stylesheet", href: popupCss },
     ],
   }),
   errorComponent: DefaultCatchBoundary,
