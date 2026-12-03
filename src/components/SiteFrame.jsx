@@ -2,6 +2,7 @@ import "@/styles/vicehub-fullwidth.css";
 import GtaArt from "@/components/GtaArt";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { refreshNewsIfStale } from "@/lib/news-refresh";
 import "@/styles/fan-theme.css";
 import "@/styles/fan-pages.css";
 import "@/styles/vicehub-cinematic-pages.css";
@@ -151,6 +152,7 @@ export function UnifiedViceHeader({member=false}){const locale=useLocale(),{isAu
       </header>;}
 
 export default function SiteFrame({ children, eyebrow = "VICEHUB / SHORT-FORM CLIP LIBRARY", workspace = false, activeKey = "", customHome = false }) {
+  useEffect(() => { refreshNewsIfStale().catch(() => {}); }, []);
   const locale = useLocale();
   const { isAuthenticated, logout } = useAuth();
   const [open, setOpen] = useState(false);
