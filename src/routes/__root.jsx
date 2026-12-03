@@ -9,6 +9,7 @@ import { AuthProvider } from "@/lib/AuthContext";
 import CookieConsent from "@/components/CookieConsent";
 import AcquisitionTracker from "@/components/AcquisitionTracker";
 import RetentionPopup from "@/components/RetentionPopup";
+import NewsAutoRefresh from "@/components/NewsAutoRefresh";
 import {SHARE_IMAGE} from "@/lib/public-seo";
 import { Base44Scripts } from "base44:document";
 import appCss from "@/index.css?url";
@@ -55,6 +56,7 @@ function RootComponent() {
       <CookieConsent />
       <AcquisitionTracker />
       <RetentionPopup />
+      <NewsAutoRefresh />
       <Toaster />
     </AuthProvider>
   );
