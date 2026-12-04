@@ -1,3 +1,4 @@
+import { newsImageFields } from "./news-images.js";
 import { createServerFn } from "@tanstack/react-start";
 import { secrets } from "base44:runtime";
 
@@ -25,7 +26,7 @@ export const refreshNewsIfStale = createServerFn({ method: "POST" }).handler(asy
       if (!["official", "media", "community"].includes(d.source_type)) continue;
       if (!(d.tags || []).includes("RSS import")) continue;
       if (Date.parse(d.created_date || "") < since) continue;
-      await service.entities.NewsArticle.update(d.id, { status: "published", published_at: new Date().toISOString() });
+      await service.entities.NewsArticle.update(d.id, { ...newsImageFields(d), status: "published", published_at: new Date().toISOString() });
       published++;
     }
     return { ok: true, skipped: false, published };
